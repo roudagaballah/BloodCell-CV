@@ -21,9 +21,20 @@ env/
 
 # Generated files
 outputs/
+runs/
+wandb/
 *.pkl
 *.joblib
 *.h5
+
+# Model weights
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Streamlit secrets
+.streamlit/secrets.toml
 
 # OS
 .DS_Store
