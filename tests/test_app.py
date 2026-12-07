@@ -1,13 +1,13 @@
-"""Smoke tests for the Streamlit UI components."""
+"""Smoke tests for the Streamlit application entry point."""
 
 from __future__ import annotations
 
-from app.components import render_class_summary, render_disclaimer
+from app.streamlit_app import main
 
 
-def test_render_disclaimer() -> None:
+def test_main_is_callable() -> None:
     pass
 
 
-def test_render_class_summary() -> None:
+def test_class_summary_helpers() -> None:
     pass

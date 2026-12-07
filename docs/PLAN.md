@@ -2,332 +2,240 @@
 
 ## Approach
 
-Use Ultralytics YOLO for joint detection and classification of WBC, RBC, and Platelet. The dataset is already in YOLO format and has fixed train/val/test splits.
+Build a traditional computer-vision pipeline for WBC, RBC, and Platelet classification. Candidate cells are found with segmentation and morphology, described with hand-crafted features, labeled against ground-truth boxes by IoU, and classified with a scikit-learn model.
 
-The codebase is split into small modules so that each team member owns a clear set of files. Every scaffolded function or method currently contains only `pass`; implementation is the owner's responsibility.
+The codebase is split into workstreams so every contributor owns a clear set of files. Every file in `src/` and `scripts/` is intentionally empty; implementation is the owner's responsibility. The configuration files are populated, and the notebooks are the shared experimentation space.
 
 ## Team ownership
 
-| # | Member name | Role | Primary files | Main deliverable |
+| # | Workstream | Owner(s) | Primary files | Main deliverable |
 |---:|---|---|---|---|
-| 1 | _TBD_ | Data & Config | `src/data_utils.py`, `scripts/validate_data.py`, `config/config.py`, `config/data.yaml` | Validated dataset and data card |
-| 2 | _TBD_ | Training | `scripts/train.py` | Trained YOLO checkpoint and training report |
-| 3 | _TBD_ | Evaluation | `src/evaluation.py`, `scripts/evaluate.py` | Test metrics, per-class and per-source report |
-| 4 | _TBD_ | Inference & Image Handling | `src/yolo.py`, `src/preprocessing.py` | Detector API, tiling, image quality checks |
-| 5 | _TBD_ | Visualization & Streamlit UI | `src/visualization.py`, `app/app.py`, `app/components.py`, `app/styles.css` | Working Streamlit demo |
-| 6 | _TBD_ | Testing & QA | `tests/conftest.py`, `tests/test_*.py` | Passing test suite and edge-case checks |
-| 7 | _TBD_ | Integration, CLI & Documentation | `scripts/predict.py`, `README.md`, `docs/ARCHITECTURE.md`, `docs/PLAN.md` | Integrated release and final documentation |
+| 1 | EDA & Preprocessing | Eng Sara | `config/paths.py`, `config/params.py`, `src/data.py`, `src/preprocess.py`, `notebooks/01_Data_Exploration.ipynb`, `notebooks/02_Preprocessing.ipynb` | Validated data and stable preprocessing |
+| 2 | Candidate Detection | Eng Habiba & Eng Rawda | `src/candidate_detection.py`, `notebooks/03_Candidate_Detection.ipynb` | Candidate detector with NMS |
+| 3 | Feature Extraction | Eng Menna & Eng Alaa | `src/features_extraction.py`, `scripts/build_features.py`, `notebooks/04_Feature_Extraction.ipynb` | Three feature CSVs and feature schema |
+| 4 | Model Training | Eng Ali | `scripts/train_model.py`, `notebooks/05_Training_and_Evaluation.ipynb` | `model.joblib` + `scaler.joblib` |
+| 5 | Evaluation | Eng Mohamed | `src/evaluation.py`, `scripts/evaluate.py`, `notebooks/05_Training_and_Evaluation.ipynb` | Test metrics and `metrics.json` |
+| 6 | GUI | Eng Habiba & Eng Rawda | `src/detector.py`, `src/visualization.py`, `scripts/predict.py`, `app/main.py`, `app/dashboard.py`, `app/predict.py`, `app/styles.css` | Working Streamlit demo |
+| 7 | Testing, Integration & Docs | All contributors | `tests/`, `README.md`, `docs/` | Passing tests and final documentation |
 
-Replace `_TBD_` with the team member's name.
+Workstream 1 also owns the shared data/config layer. Workstream 7 is shared: each owner writes tests for their own module, and the team keeps integration and documentation current.
 
-### Notebook ownership
+## Notebook ownership
 
-Notebooks are exploration files and are **not scaffolded**. Their owners update them separately.
+Notebooks are exploration files and are **not** the source of truth for the pipeline.
 
-| Notebook | Owner |
+| Notebook | Owner(s) |
 |---|---|
-| `notebooks/01_Data_Exploration.ipynb` | Person 1 |
-| `notebooks/02_Preprocessing.ipynb` | Person 4 |
-| `notebooks/03_yolo.ipynb` | Person 2 |
-| `notebooks/04_eval.ipynb` | Person 3 |
+| `notebooks/01_Data_Exploration.ipynb` | Eng Sara |
+| `notebooks/02_Preprocessing.ipynb` | Eng Sara |
+| `notebooks/03_Candidate_Detection.ipynb` | Eng Habiba & Eng Rawda |
+| `notebooks/04_Feature_Extraction.ipynb` | Eng Menna & Eng Alaa |
+| `notebooks/05_Training_and_Evaluation.ipynb` | Eng Ali & Eng Mohamed |
 
-## Person 1 — Data & Config
+## EDA & Preprocessing — Eng Sara
 
 **Owns**
 
-- `src/data_utils.py`
-- `scripts/validate_data.py`
-- `config/config.py`
-- `config/data.yaml`
+- `config/paths.py`
+- `config/params.py`
+- `src/data.py`
+- `src/preprocess.py`
 - `docs/DATA_CARD.md`
+- `notebooks/01_Data_Exploration.ipynb`
+- `notebooks/02_Preprocessing.ipynb`
 
 **Tasks**
 
-- Validate image/label pairing, label format, class IDs, and coordinates.
-- Check duplicate images and split integrity.
-- Compute class, source-dataset, image-size, and box-size statistics.
-- Keep class IDs and paths consistent with `config/config.py`.
-- Write `docs/DATA_CARD.md` with dataset limitations.
-- Update `notebooks/01_Data_Exploration.ipynb` separately.
-
-**Example scaffold**
-
-```python
-# src/data_utils.py
-class DatasetValidator:
-    def __init__(self, data_dir: Path, class_names: tuple[str, ...]) -> None:
-        pass
-
-    def validate_structure(self) -> dict[str, Any]:
-        pass
-
-    def validate_labels(self) -> dict[str, Any]:
-        pass
-```
+- Keep filesystem paths in `config/paths.py`.
+- Keep class mappings, model parameters, thresholds, and colors in `config/params.py`.
+- Parse YOLO-format labels and convert normalized boxes to pixel boxes.
+- Validate image/label pairing, class IDs, and coordinates.
+- Report class, source-dataset, image-size, and box-size statistics.
+- Implement resize, Gaussian blur, CLAHE, and training-only augmentation.
+- Ensure the preprocessing used for feature building matches inference.
+- Update the EDA and preprocessing notebooks separately.
 
 **Done when**
 
-- `scripts/validate_data.py` reports no invalid labels or split problems.
-- `docs/DATA_CARD.md` exists and matches the current dataset.
+- Every image has a valid label file and every label file has an image.
+- Class IDs match `data/raw/TXL-PBC/classes.txt`.
+- `docs/DATA_CARD.md` documents the dataset and its limitations.
+- Preprocessing is reproducible and documented in `notebooks/02_Preprocessing.ipynb`.
 
-## Person 2 — Training
+## Candidate Detection — Eng Habiba & Eng Rawda
 
 **Owns**
 
-- `scripts/train.py`
+- `src/candidate_detection.py`
+- `notebooks/03_Candidate_Detection.ipynb`
 
 **Tasks**
 
-- Implement the reproducible training entry point.
-- Train the YOLO11n baseline at 640 px.
-- Save the best checkpoint and training curves.
-- Copy the final checkpoint to `models/best.pt`.
-- Record the exact command and hyperparameters used.
-- Update `notebooks/03_yolo.ipynb` separately.
-
-**Example scaffold**
-
-```python
-# scripts/train.py
-class TrainingPipeline:
-    def __init__(self, data_yaml: Path, model_name: str = "yolo11n.pt") -> None:
-        pass
-
-    def train(self) -> None:
-        pass
-
-    def save_best_model(self, destination: Path) -> None:
-        pass
-```
+- Implement HSV/color thresholding, Otsu or adaptive thresholding, morphology, and contour/connected-component extraction.
+- Add watershed handling for touching cells.
+- Tune area filters and NMS thresholds on validation images.
+- Save candidate previews and failure cases in the notebook.
+- Ensure feature building and inference use the same detection settings.
 
 **Done when**
 
-- A trained `models/best.pt` exists.
-- Validation metrics and the training command are documented.
-- `runs/` is not committed.
+- Candidate boxes are stable across representative images from all four source datasets.
+- Touching cells are split where possible.
+- Very small platelets are not removed by the area filter.
+- Candidate detection can be rerun deterministically.
 
-## Person 3 — Evaluation
+## Feature Extraction — Eng Menna & Eng Alaa
+
+**Owns**
+
+- `src/features_extraction.py`
+- `scripts/build_features.py`
+- `docs/FEATURE_SCHEMA.md`
+- `notebooks/04_Feature_Extraction.ipynb`
+
+**Tasks**
+
+- Implement geometric features: area, perimeter, circularity, aspect ratio, solidity, extent.
+- Implement texture features: GLCM/Haralick and Local Binary Patterns.
+- Implement color features: per-channel mean and standard deviation.
+- Implement HOG descriptors.
+- Match candidates to ground truth by IoU and label unmatched candidates as `Background`.
+- Build `train_features.csv`, `val_features.csv`, and `test_features.csv`.
+- Document every feature name, dtype, and extraction parameter.
+
+**Done when**
+
+- All three feature CSVs exist and have the same columns.
+- Every row has a valid class label and source image ID.
+- Feature extraction can be rerun deterministically.
+- `docs/FEATURE_SCHEMA.md` matches the generated CSVs.
+
+## Model Training — Eng Ali
+
+**Owns**
+
+- `scripts/train_model.py`
+- training sections of `notebooks/05_Training_and_Evaluation.ipynb`
+
+**Tasks**
+
+- Load and clean the feature tables.
+- Fit a scaler and a baseline classifier (Random Forest or SVM).
+- Tune hyperparameters on `val_features.csv`, not the test split.
+- Save `models/model.joblib` and `models/scaler.joblib`.
+- Record the final model, hyperparameters, and class-balance strategy.
+- Coordinate with Eng Mohamed before the final test run.
+
+**Done when**
+
+- Both joblib artifacts load and predict on a sample feature row.
+- Validation metrics are documented.
+- The test split was not used for model selection.
+
+## Evaluation — Eng Mohamed
 
 **Owns**
 
 - `src/evaluation.py`
 - `scripts/evaluate.py`
 - `docs/RESULTS.md`
+- evaluation sections of `notebooks/05_Training_and_Evaluation.ipynb`
 
 **Tasks**
 
-- Evaluate the selected checkpoint on the test split exactly once.
-- Report mAP50, mAP50-95, precision, recall, and F1 per class.
-- Report results per source dataset and by cell size.
-- Produce confusion matrices, PR curves, and an error gallery.
-- Document the 49-platelet-box limitation.
-- Update `notebooks/04_eval.ipynb` separately.
-
-**Example scaffold**
-
-```python
-# src/evaluation.py
-class DetectionEvaluator:
-    def __init__(self, model_path: Path, data_yaml: Path) -> None:
-        pass
-
-    def evaluate(self, split: str = "test") -> dict[str, Any]:
-        pass
-
-    def per_source_metrics(self, metadata_path: Path) -> dict[str, Any]:
-        pass
-```
+- Implement IoU and candidate-to-ground-truth matching.
+- Implement classification metrics: accuracy, precision, recall, F1, confusion matrix.
+- Implement detection metrics: AP per class, mAP, and mean IoU.
+- Evaluate on the test split exactly once.
+- Report per-class and per-source results, including the 49-platelet-box limitation.
 
 **Done when**
 
+- `data/processed/metrics.json` contains all documented metrics.
 - `docs/RESULTS.md` contains final test metrics and limitations.
-- The test split was not used for model selection.
+- The test split was not used for tuning.
 
-## Person 4 — Inference & Image Handling
-
-**Owns**
-
-- `src/yolo.py`
-- `src/preprocessing.py`
-
-**Tasks**
-
-- Load the trained YOLO checkpoint once.
-- Return detections in a simple, UI-friendly structure.
-- Implement tiled inference for large phone images.
-- Handle EXIF orientation, RGB conversion, and invalid images.
-- Add blur/brightness quality warnings.
-- Tune confidence and NMS thresholds on validation data.
-- Update `notebooks/02_Preprocessing.ipynb` separately.
-
-**Example scaffold**
-
-```python
-# src/yolo.py
-class BloodCellDetector:
-    def detect(self, image: Any) -> list[dict[str, Any]]:
-        pass
-
-    def detect_tiled(
-        self,
-        image: Any,
-        tile_size: int = 640,
-        overlap: float = 0.2,
-    ) -> list[dict[str, Any]]:
-        pass
-```
-
-**Done when**
-
-- The detector works on a test image and on a large photograph.
-- Missing model weights produce a clear error message.
-- Tiled detections do not double-count cells.
-
-## Person 5 — Visualization & Streamlit UI
+## GUI — Eng Habiba & Eng Rawda
 
 **Owns**
 
+- `src/detector.py`
 - `src/visualization.py`
-- `app/app.py`
-- `app/components.py`
+- `scripts/predict.py`
+- `app/streamlit_app.py`
 - `app/styles.css`
 
 **Tasks**
 
-- Draw boxes, labels, and a legend with class colors.
-- Build camera input and file upload.
-- Show per-class counts and a detection table.
-- Add confidence/class filters and annotated-image download.
-- Cache the model and inference results.
-- Add the research-use disclaimer and layout styling.
-- Keep UI code separate from detection logic.
-
-**Example scaffold**
-
-```python
-# app/components.py
-def render_image_input() -> Any:
-    pass
-
-def render_class_summary(summary: dict[str, Any]) -> None:
-    pass
-
-def render_download_button(
-    image: Any,
-    filename: str = "detection_result.png",
-) -> None:
-    pass
-```
+- Load the classifier and scaler once and reuse them.
+- Keep preprocessing and candidate detection identical to feature building.
+- Draw boxes, labels, a legend, and per-class counts.
+- Build camera input, file upload, class/confidence filters, and annotated-image download.
+- Add the research-use disclaimer and error handling for invalid images or missing artifacts.
+- Keep UI code out of `src/` and detection logic out of `app/`.
 
 **Done when**
 
-- `streamlit run app/app.py` opens a working demo.
+- `streamlit run app/streamlit_app.py` opens a working demo.
 - A user can upload/capture an image and see detections and counts.
-- The UI handles invalid images and missing weights gracefully.
+- Missing model artifacts produce a clear error message.
 
-## Person 6 — Testing & QA
+## Testing, Integration & Docs — All contributors
 
 **Owns**
 
 - `tests/conftest.py`
-- `tests/test_data_utils.py`
-- `tests/test_preprocessing.py`
-- `tests/test_yolo.py`
-- `tests/test_evaluation.py`
-- `tests/test_app.py`
-
-**Tasks**
-
-- Add fixtures for images, labels, and detections.
-- Test label parsing, IoU, matching, filtering, and tiling merge.
-- Test invalid/empty images and missing model paths.
-- Add a smoke test for the Streamlit components.
-- Run the full suite before integration.
-- Document known edge cases.
-
-**Example scaffold**
-
-```python
-# tests/test_evaluation.py
-def test_compute_iou() -> None:
-    pass
-
-def test_match_detections_to_ground_truth() -> None:
-    pass
-```
-
-**Done when**
-
-- `pytest` passes.
-- Tests do not require the full dataset or a GPU.
-- Critical failure paths are covered.
-
-## Person 7 — Integration, CLI & Documentation
-
-**Owns**
-
-- `scripts/predict.py`
+- `tests/test_*.py`
 - `README.md`
 - `docs/ARCHITECTURE.md`
 - `docs/PLAN.md`
 
 **Tasks**
 
-- Implement the single-image prediction CLI.
-- Integrate the detector, visualization, and app.
-- Verify a clean setup from the README.
+- Add fixtures for images, labels, candidates, and features.
+- Test label parsing, IoU, matching, NMS, features, and artifact loading.
+- Add a smoke test for the Streamlit entry point.
+- Run the full suite before integration.
 - Keep architecture, plan, and setup instructions current.
 - Prepare demo screenshots and the final presentation.
-- Tag the final working version.
-
-**Example scaffold**
-
-```python
-# scripts/predict.py
-def save_annotated_image(image: Any, output_path: Path) -> None:
-    pass
-
-def main() -> None:
-    pass
-```
 
 **Done when**
 
-- A teammate can clone, install, add the dataset/weights, and run the demo.
+- `pytest` passes.
+- Tests do not require the full dataset or a GPU.
 - README commands match the actual repository.
-- The final release has no data, runs, or weights committed.
+- The final release has no data, generated CSVs, metrics, or model artifacts committed.
 
 ## Merge order
 
-1. **Person 1** validates the data and config.
-2. **Person 4** builds the detector API against a small sample image.
-3. **Person 2** trains the baseline and provides `models/best.pt`.
-4. **Person 3** evaluates the selected checkpoint.
-5. **Person 5** connects the detector API to the Streamlit UI.
-6. **Person 6** tests each module as it lands.
-7. **Person 7** integrates, documents, and prepares the demo.
+1. **Eng Sara** validates the data, config, and preprocessing.
+2. **Eng Habiba & Eng Rawda** build candidate detection against sample images.
+3. **Eng Menna & Eng Alaa** build the feature CSVs.
+4. **Eng Ali** trains the baseline classifier with validation tuning.
+5. **Eng Mohamed** evaluates the selected model on the test split.
+6. **Eng Habiba & Eng Rawda** connect the detector to the CLI and Streamlit UI.
+7. **All contributors** test, integrate, document, and prepare the demo.
 
-Person 4 and Person 5 can start before training finishes by using a dummy detector or dummy result list. Person 6 can write tests before implementations are complete.
+Candidate detection can start after data validation. The GUI can start before training finishes by using a dummy classifier.
 
 ## Milestones
 
 | Milestone | Owner | Depends on | Evidence |
 |---|---|---|---|
-| M1 — Skeleton | Person 7 | — | All module files contain signatures and `pass` |
-| M2 — Data audit | Person 1 | — | Validation report and `docs/DATA_CARD.md` |
-| M3 — Baseline | Person 2 | M2 | `models/best.pt` and validation metrics |
-| M4 — Detector API | Person 4 | M1 | Detection on a sample image |
-| M5 — Evaluation | Person 3 | M3 | `docs/RESULTS.md` |
-| M6 — App demo | Person 5 | M4 | Working Streamlit demo |
-| M7 — QA | Person 6 | M4, M5, M6 | Green `pytest` run |
-| M8 — Release | Person 7 | All | Final README and demo |
+| M1 — Data audit & preprocessing | Eng Sara | — | Validation report, `docs/DATA_CARD.md`, preprocessing notebook |
+| M2 — Candidate detector | Eng Habiba & Eng Rawda | M1 | Candidate previews on sample images |
+| M3 — Features | Eng Menna & Eng Alaa | M1, M2 | Three feature CSVs and `docs/FEATURE_SCHEMA.md` |
+| M4 — Baseline model | Eng Ali | M3 | `model.joblib` + `scaler.joblib` |
+| M5 — Evaluation | Eng Mohamed | M4 | `metrics.json` and `docs/RESULTS.md` |
+| M6 — GUI demo | Eng Habiba & Eng Rawda | M4 | Working Streamlit demo |
+| M7 — QA & release | All contributors | M5, M6 | Green `pytest` run and final docs |
 
 ## Shared rules
 
-- One owner per file. Ask the owner before editing their file.
-- Use a separate Git branch per person and merge through pull requests.
-- Do not edit another person's notebook.
-- Do not commit `data/`, `runs/`, `models/*.pt`, or generated outputs.
-- Keep class IDs and thresholds in `config/config.py`; do not duplicate them.
-- Keep UI code out of `src/` and detection logic out of `app/`.
-- If a function signature changes, update its tests and the plan.
+- Each workstream owns its files. Coordinate with your paired owner before editing shared work.
+- Use a separate Git branch per workstream and merge through pull requests.
+- Do not edit another workstream's notebook.
+- Do not commit `data/raw/`, `data/processed/*.csv`, `data/processed/metrics.json`, or `models/*.joblib`.
+- Keep paths in `config/paths.py` and tunables in `config/params.py`; do not duplicate them.
+- Keep UI code out of `src/` and pipeline logic out of `app/`.
+- If a function signature changes, update its tests and this plan.

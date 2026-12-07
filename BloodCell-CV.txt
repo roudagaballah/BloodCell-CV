@@ -1,0 +1,123 @@
+BlooCell-CV/
+├── data/
+│   ├── raw/TXL-PBC/
+│   │   ├── images/{train,val,test}/
+│   │   └── labels/{train,val,test}/
+│   └── processed/
+│       ├── train_features.csv
+│       ├── test_features.csv
+│       ├── val_features.csv
+│       └── metrics.json
+├── models/
+│   ├── model.joblib
+│   └── scaler.joblib
+├── config/
+│   ├── paths.py                   # filesystem paths used across the project
+│   └── params.py                  # model, preprocessing, threshold, and evaluation parameters
+├── src/
+│   ├── data.py                   # load data from images + labels
+│   ├── preprocess.py             # image resize + noise reduction + CLAHE (for contrast) + augmentation
+│   ├── candidate_detection.py    # segmentation + morphological operations + contour detection
+│   ├── features_extraction.py    # Geometrical Features + Texture Features + Color Features + HOG Features
+│   ├── detector.py               # end-to-end: image → detections
+│   ├── visualization.py          # visualize detections + bounding boxes + labels
+│   └── evaluation.py             # Classification Metrics, Detection Metrics: IoU, mAP
+├── scripts/
+│   ├── build_features.py         # build train_features.csv from raw images + labels
+│   ├── train_model.py            # train on train_features.csv + save model.joblib + save scaler.joblib
+│   ├── predict.py                # classify on single image
+│   └── evaluate.py               # evaluate model on test_features.csv + save metrics.json
+├── app/
+│   ├── dashboard.py              # Streamlit dashboard
+│   ├── predict.py                # predict on single image from dashboard
+│   ├── main.py                   # main entry point for the app
+│   └── styles.css                # custom styles for the dashboard
+├── notebooks/                    # EDA + thresholds
+├── docs/
+├── requirements.txt
+└── README.md
+
+# Preprocessing Steps:
+1. Resize images to a standard size (e.g., 256x256 pixels).
+2. Apply noise reduction techniques (e.g., Gaussian blur).
+3. Use CLAHE (Contrast Limited Adaptive Histogram Equalization) for contrast enhancement.
+4. Perform data augmentation (e.g., rotations, flips, brightness adjustments) to increase dataset diversity.
+
+# Candidate Detection Steps:
+1. Apply segmentation techniques (e.g., color thresholding, HSV segmentation, otsu, adaptive thresholding) to identify potential cell regions.
+2. Use morphological operations (e.g., Opening, Closing) to refine the detected regions
+3. Detect contours of the segmented regions to identify individual cells (e.g., using cv2.findContours, cv2.contourArea, cv2.connectedComponents, cv2.connectedComponentsWithStats, cv2.watershed).
+
+# Feature Extraction Steps:
+1. Extract geometrical features (e.g., area, perimeter, circularity, aspect ratio) from the detected cell contours.
+2. Extract texture features (e.g., Haralick features, Local Binary Patterns) from the cell regions.
+3. Extract color features (e.g., mean, standard deviation of RGB channels) from the cell regions.
+4. Extract HOG (Histogram of Oriented Gradients) features from the cell regions to capture shape and edge information.
+e.g. (Circularity, Area, Color mean, Nucleus, HOG, Local Binary Patterns, GLCM, etc.) All features are mentioned in manual_annotation_protocol.pdf.
+
+# IoU (Intersection over Union) Calculation:
+1. For each detected cell, calculate the intersection area with the ground truth cell.
+2. Calculate the union area of the detected cell and the ground truth cell.
+3. Compute the IoU as: IoU = Intersection Area / Union Area.
+4. NMS (Non-Maximum Suppression) can be applied to remove overlapping detections based on IoU thresholds (e.g. cv2.dnn.NMSBoxes).
+
+# Model Training Steps:
+1. Load the extracted features from train_features.csv, val_features.csv.
+2. Clean and preprocess the features (e.g., scaling, normalization).
+3. Train a classification model (e.g., Random Forest, SVM, Neural Network) using the training features.
+4. Validate the model using val_features.csv to tune hyperparameters and prevent overfitting.
+5. Test the model using test_features.csv to evaluate its performance.
+
+# Evaluation Metrics:
+1. Classification Metrics:
+   - Accuracy: (TP + TN) / (TP + TN + FP + FN)
+   - Precision: TP / (TP + FP)
+   - Recall: TP / (TP + FN)
+   - F1 Score: 2 * (Precision * Recall) / (Precision + Recall)
+2. Detection Metrics:
+   - Mean Average Precision (mAP): Average precision across all classes.
+   - IoU: Average Intersection over Union for detected cells.
+
+# Notes:
+- We Have 3 Classes: Red Blood Cells (RBC), White Blood Cells (WBC), Platelets (PLT).
+- We will make model train on 4 classes: RBC, WBC, PLT, and Background (BG).
+- If we change the size of the image, we will need to scale the bounding boxes accordingly.
+- The bounding boxes for detected cells are represented as (x, y, width, height) coordinates.
+- we will apply the extraction of features on the candidate cells image per image and we will save them.
+- When we extract the candidate cells we will apply to operation:
+    - In Training using the Ground Truth (GT):
+        - Extract the features
+        - Using the Ground Truth (GT) labels to calculate the IoU for each detected cell.
+    - And in Inference (Prediction) we will add the bounding boxes to the image
+
+               =======================
+               | Load Training Image |
+               =======================
+                        |
+        ---------------------------------------
+        |                                     |
+        |                               =================
+        |                               | PreProcessing |
+        |                               =================
+        |                                     |
+============================           =======================
+| Load Ground Truth Labels |           | Candidate Detection |
+============================           =======================
+        |                                     |
+        |                              ======================
+        |                              | Feature Extraction |
+        |                              ======================
+        |                                     |
+        ---------------------------------------
+                          |
+          ==================================
+          | IoU Matching with Ground Truth |
+          ==================================
+                          |
+             =============================
+             | Assign Label to Candidate |
+             =============================
+                          |
+              ==========================
+              | Save Features + Labels |
+              ==========================

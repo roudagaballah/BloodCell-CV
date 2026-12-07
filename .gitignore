@@ -1,5 +1,8 @@
-# Dataset - do not upload
-data/
+# Dataset and generated artifacts - do not upload
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
 
 # Python
 __pycache__/
@@ -27,7 +30,7 @@ wandb/
 *.joblib
 *.h5
 
-# Model weights
+# Model weights (legacy YOLO experiments)
 *.pt
 *.pth
 *.onnx

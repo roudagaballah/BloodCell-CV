@@ -1,4 +1,4 @@
-"""Shared pytest fixtures."""
+"""Shared pytest fixtures for the traditional CV pipeline."""
 
 from __future__ import annotations
 
@@ -13,5 +13,10 @@ def sample_image() -> Any:
 
 
 @pytest.fixture
-def sample_detections() -> list[dict[str, Any]]:
+def sample_candidates() -> list[dict[str, Any]]:
+    pass
+
+
+@pytest.fixture
+def sample_ground_truth() -> list[dict[str, Any]]:
     pass

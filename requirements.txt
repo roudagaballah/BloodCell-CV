@@ -1,19 +1,21 @@
 # Core
-ultralytics>=8.3
-torch>=2.5
-torchvision>=0.20
+scikit-learn>=1.5
+scikit-image>=0.24
+scipy>=1.14
+joblib>=1.4
+
+# Image processing and data
+opencv-python>=4.10
+numpy>=1.26
+pillow>=10.0
+pandas>=2.2
+openpyxl>=3.1
+
+# Visualization
+matplotlib>=3.8
 
 # Application
 streamlit>=1.40
-
-# Data and visualization
-opencv-python>=4.10
-numpy>=1.26
-pandas>=2.2
-pillow>=10.0
-openpyxl>=3.1
-matplotlib>=3.8
-pyyaml>=6.0
 
 # Testing
 pytest>=8.0

@@ -1,40 +1,36 @@
 # BloodCell-CV
 
-Detection and classification of white blood cells (WBC), red blood cells (RBC), and platelets in peripheral-blood smear images using YOLO.
+Detection and classification of white blood cells (WBC), red blood cells (RBC), and platelets in peripheral-blood smear images using a traditional computer-vision pipeline.
 
 > **Disclaimer:** This project is for education and research only. It is not a medical device and must not be used for diagnosis or treatment decisions.
 
 ## Overview
 
-The project uses a single-stage Ultralytics YOLO detector. Detection and classification happen in one pass: every predicted bounding box is assigned one of three classes.
+The project is being converted from a YOLO detector to a **feature-based classical computer-vision pipeline**. The pipeline detects cell candidates with image processing, describes each candidate with hand-crafted features, and classifies it with a scikit-learn model.
 
-| ID | Class | Name |
+High-level flow:
+
+```text
+image
+  -> preprocessing (resize, denoise, CLAHE)
+  -> candidate detection (thresholding, morphology, contours, NMS)
+  -> feature extraction (geometry, texture, color, HOG)
+  -> classifier (RBC, WBC, Platelet, Background)
+  -> annotated image + counts + metrics
+```
+
+The current repository contains the new folder structure, populated configuration files, and empty module/script placeholders. Pipeline logic is intentionally **not implemented yet**.
+
+## Classes
+
+| Label ID | Class | Notes |
 |---:|---|---|
-| 0 | WBC | White Blood Cell |
-| 1 | RBC | Red Blood Cell |
-| 2 | Platelet | Platelet |
+| 0 | WBC | All white-blood-cell subtypes are grouped together |
+| 1 | RBC | Most frequent class |
+| 2 | Platelet | Also abbreviated as PLT |
+| 3 | Background | Model-only class for candidates that do not match a ground-truth box |
 
-Background is implicit in YOLO and is **not** a separate class.
-
-The final deliverable is a Streamlit application that accepts a camera image or uploaded image and shows:
-
-- detected cells with bounding boxes and class labels
-- counts per class
-- confidence scores
-- a downloadable annotated image
-
-## Project status
-
-- [x] Dataset structure and labels validated
-- [x] Central configuration and dataset YAML
-- [x] Module and test skeletons
-- [ ] Baseline training
-- [ ] Evaluation and error analysis
-- [ ] Streamlit application
-- [ ] Automated tests
-- [ ] Final results and documentation
-
-No trained model weights are included in the repository yet.
+The annotation IDs `0`, `1`, and `2` must stay aligned with [`data/raw/TXL-PBC/classes.txt`](data/raw/TXL-PBC/classes.txt). `Background` is not annotated in the dataset; it is created during feature building by candidates whose IoU with every ground-truth box is below the matching threshold.
 
 ## Dataset
 
@@ -57,7 +53,7 @@ Key characteristics:
 The dataset is not committed to Git. Place it here:
 
 ```text
-data/TXL-PBC/
+data/raw/TXL-PBC/
 ├── images/
 │   ├── train/
 │   ├── val/
@@ -66,69 +62,140 @@ data/TXL-PBC/
 │   ├── train/
 │   ├── val/
 │   └── test/
+├── classes.txt
 ├── metadata_file.xlsx
+├── BCCD_selection.xlsx
 └── manual_annotation_protocol.pdf
 ```
 
-The canonical Ultralytics dataset configuration is [`config/data.yaml`](config/data.yaml). Class IDs there must match [`config/config.py`](config/config.py).
+Annotations use the YOLO text format (`class cx cy w h`, normalized to the image size). The traditional-CV pipeline converts these boxes to pixel coordinates for IoU matching. If images are resized, ground-truth boxes must be scaled by the same factors.
+
+## Pipeline
+
+### 1. Preprocessing
+
+1. Resize images to a standard size (for example, 256×256).
+2. Reduce noise with Gaussian blur.
+3. Enhance contrast with CLAHE (Contrast Limited Adaptive Histogram Equalization).
+4. Apply optional augmentation (rotation, flips, brightness) during training.
+
+### 2. Candidate detection
+
+1. Segment possible cell regions with color/HSV thresholding, Otsu, or adaptive thresholding.
+2. Refine masks with morphological opening and closing.
+3. Find contours or connected components; use watershed when cells touch.
+4. Remove overlapping candidates with non-maximum suppression.
+
+### 3. Feature extraction
+
+1. **Geometric:** area, perimeter, circularity, aspect ratio, solidity, extent.
+2. **Texture:** GLCM/Haralick features and Local Binary Patterns.
+3. **Color:** mean and standard deviation per color channel.
+4. **Shape/edge:** HOG descriptors.
+
+The feature groups follow the definitions in `manual_annotation_protocol.pdf`.
+
+### 4. Training-set labeling
+
+For each training image, candidates are matched to ground-truth boxes by IoU:
+
+```text
+training image ──> preprocessing ──> candidate detection ──> feature extraction
+      │                                                        │
+      └──> ground-truth labels ──> IoU matching ──> label each candidate
+                                                     │
+                                                     └──> features + labels CSV
+```
+
+A candidate that does not match any ground-truth box above the IoU threshold is labeled `Background`.
+
+### 5. Model training
+
+1. Load `train_features.csv` and `val_features.csv`.
+2. Clean and scale the features with a persisted scaler.
+3. Train a classifier such as Random Forest, SVM, or a neural network.
+4. Tune on the validation split and test once on `test_features.csv`.
+
+### 6. Evaluation
+
+- **Classification:** accuracy, precision, recall, and F1 per class.
+- **Detection:** IoU matching, per-class average precision, mAP, and mean IoU.
 
 ## Technologies
 
 - Python
-- Ultralytics YOLO
-- PyTorch
 - OpenCV
-- Streamlit
+- scikit-image
+- scikit-learn
 - NumPy / pandas
+- joblib
+- Streamlit
 - Matplotlib
 
 ## Project structure
 
 ```text
 BloodCell-CV/
-├── app/
-│   ├── __init__.py
-│   ├── app.py              # Streamlit entry point
-│   ├── components.py       # Reusable UI components
-│   └── styles.css
+├── data/
+│   ├── raw/
+│   │   ├── .gitkeep
+│   │   └── TXL-PBC/
+│   │       ├── images/{train,val,test}/
+│   │       ├── labels/{train,val,test}/
+│   │       ├── classes.txt
+│   │       ├── manual_annotation_protocol.pdf
+│   │       ├── metadata_file.xlsx
+│   │       └── BCCD_selection.xlsx
+│   └── processed/
+│       └── .gitkeep              # feature CSVs + metrics.json are generated
+├── models/
+│   └── .gitkeep                  # model.joblib + scaler.joblib are generated
 ├── config/
 │   ├── __init__.py
-│   ├── config.py           # paths, classes, colors, thresholds
-│   └── data.yaml           # canonical Ultralytics dataset config
-├── data/                   # local dataset, ignored by Git
+│   ├── paths.py                  # filesystem paths only
+│   └── params.py                 # classes, model parameters, thresholds
+├── src/
+│   ├── __init__.py
+│   ├── data.py                   # load images + parse label files
+│   ├── preprocess.py             # resize, denoise, CLAHE, augmentation
+│   ├── candidate_detection.py    # segmentation, morphology, contours, NMS
+│   ├── features_extraction.py    # geometric, texture, color, HOG features
+│   ├── detector.py               # end-to-end image -> detections
+│   ├── evaluation.py             # classification + IoU/AP/mAP metrics
+│   └── visualization.py          # shared drawing and summary helpers
+├── scripts/
+│   ├── build_features.py         # raw data -> candidate feature CSVs
+│   ├── train_model.py            # features -> model.joblib + scaler.joblib
+│   ├── evaluate.py               # test features -> metrics.json
+│   └── predict.py                # single-image inference CLI
+├── app/
+│   ├── __init__.py
+│   ├── main.py                   # Streamlit entry point
+│   ├── dashboard.py              # Dashboard
+│   ├── predict.py                # Inference page
+│   └── styles.css                # Custom Styles
+├── tests/                        # unit tests
+├── notebooks/
+│   ├── 01_Data_Exploration.ipynb
+│   ├── 02_Preprocessing.ipynb
+│   ├── 03_Candidate_Detection.ipynb
+│   ├── 04_Feature_Extraction.ipynb
+│   └── 05_Training_and_Evaluation.ipynb
 ├── docs/
 │   ├── ARCHITECTURE.md
-│   └── PLAN.md             # 7-person ownership and work plan
-├── models/                 # trained weights, not committed
-├── notebooks/              # experiments and analysis (work in progress)
-├── scripts/
-│   ├── validate_data.py
-│   ├── train.py
-│   ├── evaluate.py
-│   └── predict.py
-├── src/
-│   ├── data_utils.py
-│   ├── preprocessing.py
-│   ├── yolo.py
-│   ├── evaluation.py
-│   └── visualization.py
-├── tests/
-│   ├── conftest.py
-│   ├── test_data_utils.py
-│   ├── test_preprocessing.py
-│   ├── test_yolo.py
-│   ├── test_evaluation.py
-│   └── test_app.py
+│   └── PLAN.md
 ├── .gitignore
 ├── requirements.txt
 └── README.md
 ```
 
-See [docs/PLAN.md](docs/PLAN.md) for the 7-person ownership split and merge order.
+`data/processed/*.csv`, `data/processed/metrics.json`, `models/model.joblib`, and `models/scaler.joblib` are generated artifacts. They are created by the scripts and are ignored by Git. Do not add placeholder artifact files.
+
+`src/visualization.py`, `scripts/predict.py`, and the `tests/` tree are retained because they are needed by the UI, the CLI, and quality checks respectively.
 
 ## Setup
 
-The project targets Python 3.11+. Python 3.11–3.12 is recommended for the broadest PyTorch/CUDA wheel support; newer versions may work depending on the available wheels.
+The project targets Python 3.11+.
 
 ```bash
 git clone git@github.com:roudagaballah/BloodCell-CV.git
@@ -141,78 +208,66 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-For GPU training, install the CUDA-enabled PyTorch build recommended for your OS and driver from [pytorch.org](https://pytorch.org/get-started/locally/) before installing the rest of the requirements. Training on CPU works but is much slower.
+Place the dataset at `data/raw/TXL-PBC/` as shown above.
 
-## Training
+## Usage
 
-The baseline command uses a pretrained YOLO11 nano model:
-
-```bash
-yolo detect train \
-  model=yolo11n.pt \
-  data=config/data.yaml \
-  epochs=100 \
-  imgsz=640 \
-  batch=8 \
-  patience=20 \
-  seed=42 \
-  project=runs \
-  name=baseline
-```
-
-Training outputs go to `runs/`, which is ignored by Git. Copy the best checkpoint to `models/best.pt` when training is complete:
+The scripts and app are currently scaffolds. Their planned entry points are:
 
 ```bash
-cp runs/detect/baseline/weights/best.pt models/best.pt
+python scripts/build_features.py
+python scripts/train_model.py
+python scripts/evaluate.py
+python scripts/predict.py path/to/image.png
+streamlit run app/main.py
 ```
 
-Adjust `batch` or `imgsz` if the GPU runs out of memory. A short 20–30 epoch run is useful as a smoke test before a full training run.
+Expected generated outputs:
 
-## Evaluation
-
-Evaluate a trained checkpoint on the test split:
-
-```bash
-yolo detect val \
-  model=models/best.pt \
-  data=config/data.yaml \
-  split=test \
-  imgsz=640
-```
-
-Report per-class precision, recall, mAP50, and mAP50-95. Because the test set contains only 49 platelet boxes, platelet metrics are sensitive to individual images; do not rely on overall accuracy alone.
-
-## Application
-
-The Streamlit application is planned for a later phase. It will provide:
-
-- camera input and file upload
-- annotated detection output
-- counts per class and confidence filtering
-- tiled inference for large phone images
-- a clear research-use disclaimer
-
-The current `app/app.py` is only a placeholder and is not yet usable.
+| Output | Produced by |
+|---|---|
+| `data/processed/train_features.csv` | `scripts/build_features.py` |
+| `data/processed/val_features.csv` | `scripts/build_features.py` |
+| `data/processed/test_features.csv` | `scripts/build_features.py` |
+| `models/model.joblib` | `scripts/train_model.py` |
+| `models/scaler.joblib` | `scripts/train_model.py` |
+| `data/processed/metrics.json` | `scripts/evaluate.py` |
 
 ## Notebooks
 
-Notebooks are used for exploration and experiments; they are not the source of truth for the pipeline.
+Notebooks are for exploration and experiments; they are not the source of truth for the pipeline.
 
-- `notebooks/01_Data_Exploration.ipynb`: dataset exploration (paths need updating for the current folder layout)
-- `notebooks/02_Preprocessing.ipynb`: preprocessing experiments
-- `notebooks/03_yolo.ipynb`, `notebooks/04_eval.ipynb`: training/evaluation experiments
+| Notebook | Owner(s) |
+|---|---|
+| `notebooks/01_Data_Exploration.ipynb` | Eng Sara |
+| `notebooks/02_Preprocessing.ipynb` | Eng Sara |
+| `notebooks/03_Candidate_Detection.ipynb` | Eng Habiba & Eng Rawda |
+| `notebooks/04_Feature_Extraction.ipynb` | Eng Menna & Eng Alaa |
+| `notebooks/05_Training_and_Evaluation.ipynb` | Eng Ali & Eng Mohamed |
 
 ## Limitations
 
-- The model is trained on microscope images from four public datasets, not on phone photographs. Expect a domain gap for arbitrary real-world images.
-- Platelets are rare and small; full-resolution phone photos may need tiled inference to detect them.
+- The pipeline will be trained on microscope images from four public datasets, not on phone photographs. Expect a domain gap for arbitrary real-world images.
+- Candidate detection can merge touching cells or miss very small platelets; tuning and watershed segmentation will be required.
+- Hand-crafted features may not separate classes as robustly as a deep model.
+- Platelets are rare and small; class imbalance must be handled explicitly.
 - WBC subtypes (neutrophils, lymphocytes, etc.) are not classified; all WBCs share one class.
 - Some visible cells are intentionally unlabeled in the dataset, which limits recall and makes “all cells” an unrealistic claim.
 - This is not a clinical tool.
 
-## Team workflow
+## Contributors
 
-Each team member works on a separate Git branch and submits changes through pull requests. Do not commit the dataset, training runs, or model weights.
+| Name | Responsibility |
+|---|---|
+| Eng Sara | EDA & Preprocessing |
+| Eng Habiba | Candidate Detection, GUI |
+| Eng Rawda | Candidate Detection, GUI |
+| Eng Menna | Feature Extraction |
+| Eng Alaa | Feature Extraction |
+| Eng Ali | Model Training |
+| Eng Mohamed | Evaluation |
+
+All contributors share testing, integration, and documentation.
 
 ## Documentation
 
