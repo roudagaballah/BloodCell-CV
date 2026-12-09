@@ -6,8 +6,39 @@ from config.params import (
     THRESHOLD_VALUE,
     MORPH_KERNEL_SIZE,
     MORPH_KERNEL_SHAPE,
-    MIN_AREA
+    MIN_AREA,
+    NMS_IOU_THRESHOLD,
 )
+
+
+def apply_nms(candidates, iou_threshold=NMS_IOU_THRESHOLD):
+
+    if not candidates:
+        return []
+
+    boxes = [
+        [x, y, x + w, y + h]
+        for x, y, w, h, area in candidates
+    ]
+
+    scores = [
+        float(area)
+        for x, y, w, h, area in candidates
+    ]
+
+    indices = cv2.dnn.NMSBoxes(
+        boxes,
+        scores,
+        score_threshold=0.0,
+        nms_threshold=iou_threshold
+    )
+
+    if len(indices) == 0:
+        return []
+
+    indices = np.array(indices).flatten()
+
+    return [candidates[i] for i in indices]
 
 
 def detect_candidates(processed_img):
@@ -73,6 +104,8 @@ def detect_candidates(processed_img):
             candidates.append(
                 (int(x), int(y), int(w), int(h), int(area))
             )
+
+    candidates = apply_nms(candidates)
 
     return {
         "binary": binary,
