@@ -54,7 +54,6 @@ from src.features_extraction import (  # noqa: E402
     extract_color_features,
     extract_geometrical_features,
     extract_glcm_features,
-    extract_hog_features,
     extract_lbp_features,
 )
 from src.preprocess import preprocess_image, transform_boxes  # noqa: E402
@@ -156,10 +155,7 @@ def feature_columns() -> list[str]:
         "Blue_Std",
     ]
 
-    # Keep HOG's output dimension tied to the implementation rather than
-    # duplicating its resize and cell parameters here.
-    hog_names = list(extract_hog_features(np.zeros((64, 64, 3), dtype=np.uint8)))
-    return geometry_names + glcm_names + lbp_names + color_names + hog_names
+    return geometry_names + glcm_names + lbp_names + color_names
 
 
 def extract_candidate_features(
@@ -215,7 +211,6 @@ def extract_candidate_features(
         extract_lbp_features(crop, radius=LBP_RADIUS, n_points=LBP_POINTS)
     )
     features.update(extract_color_features(crop))
-    features.update(extract_hog_features(crop))
     return features
 
 

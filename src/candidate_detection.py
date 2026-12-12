@@ -86,9 +86,9 @@ def detect_candidates(processed_img:np.ndarray) -> dict:
     
     _, binary = cv2.threshold(
         gray,
-        THRESHOLD_VALUE,
+        0, # THRESHOLD_VALUE,
         255,
-        cv2.THRESH_BINARY
+        cv2.THRESH_BINARY + cv2.THRESH_OTSU
     )
     
     if MORPH_KERNEL_SHAPE == "ellipse":

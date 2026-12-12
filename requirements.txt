@@ -3,6 +3,7 @@ scikit-learn>=1.5
 scikit-image>=0.24
 scipy>=1.14
 joblib>=1.4
+xgboost>=2.1
 
 # Image processing and data
 opencv-python>=4.10
