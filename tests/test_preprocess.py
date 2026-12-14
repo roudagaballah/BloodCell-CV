@@ -154,6 +154,62 @@ def test_clahe_preserves_color_channels():
 
 
 # ==================================================
+# 3. Gamma Correction and Color Normalization
+# ==================================================
+
+def test_gamma_correction_output_and_identity():
+    img = np.random.default_rng(5).integers(
+        0, 256, (64, 64, 3), dtype=np.uint8
+    )
+
+    out = pp.apply_gamma_correction(img, gamma=1.0)
+
+    assert np.array_equal(out, img)
+    assert out.shape == img.shape
+    assert out.dtype == np.uint8
+
+
+def test_gamma_correction_changes_brightness():
+    img = np.full((32, 32, 3), 128, dtype=np.uint8)
+
+    bright = pp.apply_gamma_correction(img, gamma=0.5)
+    dark = pp.apply_gamma_correction(img, gamma=2.0)
+
+    assert bright.mean() > img.mean()
+    assert dark.mean() < img.mean()
+
+
+@pytest.mark.parametrize("gamma", [0, -1, "one"])
+def test_gamma_correction_rejects_invalid_gamma(gamma):
+    img = np.zeros((16, 16, 3), dtype=np.uint8)
+
+    with pytest.raises(ValueError):
+        pp.apply_gamma_correction(img, gamma)
+
+
+def test_color_normalization_output():
+    rng = np.random.default_rng(6)
+    img = rng.integers(40, 220, (64, 64, 3), dtype=np.uint8)
+
+    out = pp.normalize_color(img)
+
+    assert out.shape == img.shape
+    assert out.dtype == np.uint8
+    assert not np.array_equal(out, img)
+
+    out_float = out.astype(np.float32)
+    assert abs(out_float.mean() - 127.5) < 4
+
+
+def test_uniform_color_normalization():
+    img = np.full((16, 16, 3), 90, dtype=np.uint8)
+
+    out = pp.normalize_color(img)
+
+    assert np.array_equal(out, np.full((16, 16, 3), 128, dtype=np.uint8))
+
+
+# ==================================================
 # 3. Data Augmentation
 # ==================================================
 

@@ -5,7 +5,10 @@ import pytest
 
 from src.candidate_detection import (
     detect_candidates,
-    apply_nms
+    apply_nms,
+    components_with_stats,
+    segment_hsv,
+    segment_lab
 )
 
 
@@ -132,3 +135,39 @@ def test_nms_keeps_highest_score():
     result = apply_nms(candidates, iou_threshold=0.3)
 
     assert result == [candidates[0]]
+
+
+def test_segment_hsv_returns_binary_mask():
+    image = np.full((64, 64, 3), 255, dtype=np.uint8)
+    cv2.circle(image, (32, 32), 12, (20, 20, 220), -1)
+
+    combined_mask, pink_mask, purple_mask = segment_hsv(image)
+
+    assert combined_mask.shape == (64, 64)
+    assert combined_mask.dtype == np.uint8
+    assert cv2.countNonZero(combined_mask) > 0
+    assert pink_mask.shape == (64, 64)
+    assert purple_mask.shape == (64, 64)
+
+
+def test_segment_lab_returns_binary_mask():
+    image = np.full((64, 64, 3), 255, dtype=np.uint8)
+    cv2.circle(image, (32, 32), 12, (200, 40, 120), -1)
+
+    result = segment_lab(image)
+
+    assert result.shape == (64, 64)
+    assert result.dtype == np.uint8
+    assert cv2.countNonZero(result) > 0
+
+
+def test_components_with_stats_extracts_candidates():
+    mask = np.zeros((64, 64), dtype=np.uint8)
+    cv2.circle(mask, (32, 32), 10, 255, -1)
+
+    candidates, labels, stats, centroids = components_with_stats(mask)
+
+    assert len(candidates) == 1
+    assert labels.shape == (64, 64)
+    assert stats.shape[1] == 5
+    assert centroids.shape[1] == 2

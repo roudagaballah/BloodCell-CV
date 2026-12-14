@@ -145,13 +145,27 @@ MORPH_KERNEL_SIZE = (3, 3)
 MORPH_KERNEL_SHAPE = "ellipse"
 
 # Candidate extraction
-MIN_AREA = 30
+# MIN_AREA = 30
 
 # Non-Maximum Suppression
 NMS_IOU_THRESHOLD = 0.3
 
 # Watershed is excluded from the default pipeline.
-USE_WATERSHED = False
+# USE_WATERSHED = False
+
+# Adaptive Threshold
+ADAPTIVE_BLOCK_SIZE = 21
+ADAPTIVE_C = 5
+
+# Morphology
+MORPH_ITERATIONS = 1
+
+# Watershed
+WATERSHED_DISTANCE_RATIO = 0.2
+WATERSHED_DILATION_ITERATIONS = 3
+
+# Candidate Detection
+MIN_AREA = 50
 
 # =============================================================================
 # 04 - Feature Extraction

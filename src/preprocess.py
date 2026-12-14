@@ -174,7 +174,87 @@ def apply_clahe(img, clip=CLAHE_CLIP, grid=CLAHE_GRID):
 
 
 # ==================================================
-# 4. Data Augmentation
+# 4. Gamma Correction and Color Normalization
+# ==================================================
+
+def apply_gamma_correction(img, gamma=1.0):
+    """Adjusts image brightness using gamma correction.
+
+    Args:
+        img: BGR uint8 image.
+        gamma: Positive gamma value. Values below 1 brighten the image;
+            values above 1 darken it.
+
+    Returns:
+        The gamma-corrected BGR uint8 image.
+
+    Raises:
+        ValueError: If the image is invalid or gamma is not positive.
+    """
+    check_image(img)
+
+    if not isinstance(gamma, (int, float)) or gamma <= 0:
+        raise ValueError("gamma must be a positive number.")
+
+    lookup = np.arange(256, dtype=np.float32) / 255.0
+    lookup = np.power(lookup, float(gamma))
+    lookup = np.clip(lookup * 255.0, 0, 255).astype(np.uint8)
+
+    return cv2.LUT(img, lookup)
+
+
+def normalize_color(
+    img,
+    target_mean=(127.5, 127.5, 127.5),
+    target_std=(64.0, 64.0, 64.0),
+):
+    """Normalizes each BGR channel to a target mean and standard deviation.
+
+    Args:
+        img: BGR uint8 image.
+        target_mean: Target mean for each BGR channel.
+        target_std: Target standard deviation for each BGR channel.
+
+    Returns:
+        The normalized BGR uint8 image.
+
+    Raises:
+        ValueError: If the image or normalization parameters are invalid.
+    """
+    check_image(img)
+
+    mean = np.asarray(target_mean, dtype=np.float32)
+    std = np.asarray(target_std, dtype=np.float32)
+
+    if mean.shape != (3,) or std.shape != (3,) or np.any(std <= 0):
+        raise ValueError("Expected three target means and positive target std values.")
+
+    source = img.astype(np.float32)
+    normalized = np.empty_like(source)
+
+    for channel in range(3):
+        channel_mean = float(source[..., channel].mean())
+        channel_std = float(source[..., channel].std())
+
+        if channel_std > 0:
+            normalized[..., channel] = (
+                (source[..., channel] - channel_mean)
+                * (float(std[channel]) / channel_std)
+                + float(mean[channel])
+            )
+        else:
+            normalized[..., channel] = float(mean[channel])
+
+    normalized = np.clip(normalized, 0, 255)
+    return np.rint(normalized).astype(np.uint8)
+
+
+gamma_correction = apply_gamma_correction
+color_normalization = normalize_color
+
+
+# ==================================================
+# 5. Data Augmentation
 # ==================================================
 
 def make_rng(seed=AUG_SEED):
@@ -313,7 +393,7 @@ def augment(img, boxes, rng=None):
 
 
 # ==================================================
-# 5. Full Preprocessing Pipeline
+# 6. Full Preprocessing Pipeline
 # ==================================================
 
 def preprocess_image(img, return_stages=False):

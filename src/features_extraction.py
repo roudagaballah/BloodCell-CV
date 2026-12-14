@@ -2,6 +2,8 @@ import cv2
 import numpy as np
 import math
 
+from config.params import LBP_POINTS
+
 from skimage.feature import (
     graycomatrix,
     graycoprops,
@@ -202,3 +204,14 @@ def extract_hog_features(cell_image):
         features[f"HOG_{i}"] = value
 
     return features
+
+
+def feature_columns():
+    """Return the stable feature order used by the trained classifiers."""
+    return [
+        "Area", "Perimeter", "Circularity", "Aspect_Ratio", "Solidity", "Extent",
+        "GLCM_Contrast", "GLCM_Dissimilarity", "GLCM_Homogeneity",
+        "GLCM_Energy", "GLCM_Correlation",
+        *(f"LBP_{index}" for index in range(LBP_POINTS + 2)),
+        "Red_Mean", "Red_Std", "Green_Mean", "Green_Std", "Blue_Mean", "Blue_Std",
+    ]

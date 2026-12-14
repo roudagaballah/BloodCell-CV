@@ -1,96 +1,181 @@
+
 import cv2
 import numpy as np
 
 from config.params import (
-    THRESHOLD_VALUE,
     MORPH_KERNEL_SIZE,
     MORPH_KERNEL_SHAPE,
     MIN_AREA,
-    NMS_IOU_THRESHOLD,
+    ADAPTIVE_BLOCK_SIZE,
+    ADAPTIVE_C,
+    MORPH_ITERATIONS,
+    WATERSHED_DISTANCE_RATIO,
+    WATERSHED_DILATION_ITERATIONS,
 )
 
 
-def apply_nms(candidates, iou_threshold=NMS_IOU_THRESHOLD):
-    """Removes overlapping candidate bounding boxes.
-    
-    Args:
-        candidates: Candidate boxes in ``(x, y, width, height, area)`` format.
-        iou_threshold: Minimum intersection-over-union threshold used for
-            suppressing overlapping boxes.
-            
-    Returns:
-        A list of retained candidate tuples in ``(x, y, width, height,
-        area)`` format.
+def apply_watershed(
+    image: np.ndarray,
+    binary_mask: np.ndarray,
+    distance_ratio: float = WATERSHED_DISTANCE_RATIO,
+    dilation_iterations: int = WATERSHED_DILATION_ITERATIONS,
+) -> tuple:
     """
-    if not candidates:
-        return []
-    
-    boxes = [
-        [x, y, x + w, y + h]
-        for x, y, w, h, area in candidates
-    ]
-    
-    scores = [
-        float(area)
-        for x, y, w, h, area in candidates
-    ]
-    
-    indices = cv2.dnn.NMSBoxes(
-        boxes,
-        scores,
-        score_threshold=0.0,
-        nms_threshold=iou_threshold
+    Separates touching objects using Distance Transform and Watershed.
+
+    Args:
+        image: Original BGR image.
+        binary_mask: Binary foreground mask (objects=255, background=0).
+        distance_ratio: Threshold ratio for finding sure foreground.
+        dilation_iterations: Number of background dilation iterations.
+
+    Returns:
+        markers: Watershed label map.
+        distance: Distance transform image.
+        sure_fg: Sure foreground mask.
+    """
+
+    # 1. Distance Transform
+    distance = cv2.distanceTransform(
+        binary_mask,
+        cv2.DIST_L2,
+        5
     )
-    
-    if len(indices) == 0:
-        return []
-    
-    indices = np.array(indices).flatten()
-    
-    return [candidates[i] for i in indices]
+
+    max_distance = distance.max()
+
+    if max_distance == 0:
+        empty = np.zeros_like(binary_mask, dtype=np.int32)
+        return empty, distance, np.zeros_like(binary_mask)
+
+    # 2. Find sure foreground
+    _, sure_fg = cv2.threshold(
+        distance,
+        distance_ratio * max_distance,
+        255,
+        cv2.THRESH_BINARY
+    )
+
+    sure_fg = np.uint8(sure_fg)
+
+    # 3. Find sure background
+    kernel = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE,
+        MORPH_KERNEL_SIZE
+    )
+
+    sure_bg = cv2.dilate(
+        binary_mask,
+        kernel,
+        iterations=dilation_iterations
+    )
+
+    # 4. Find unknown region
+    unknown = cv2.subtract(
+        sure_bg,
+        sure_fg
+    )
+
+    # 5. Create markers
+    num_labels, markers = cv2.connectedComponents(
+        sure_fg,
+        connectivity=8
+    )
+
+    markers = markers + 1
+    markers[unknown == 255] = 0
+
+    # 6. Apply Watershed
+    markers = cv2.watershed(
+        image.copy(),
+        markers
+    )
+
+    return markers, distance, sure_fg
 
 
-def detect_candidates(processed_img:np.ndarray) -> dict:
-    """Detects candidate objects in a preprocessed BGR image.
-    
-    Args:
-        processed_img: Preprocessed three-channel BGR image with uint8 dtype.
-        
-    Returns:
-        A dictionary containing:
-        
-        * ``"binary"``: Binary image after thresholding and morphology.
-        * ``"inverted_binary"``: Inverted binary image used for component
-          detection.
-        * ``"candidates"``: Non-overlapping boxes in ``(x, y, width,
-          height, area)`` format.
-    
-    Raises:
-        TypeError: If ``processed_img`` is not a NumPy array.
-        ValueError: If ``processed_img`` does not have uint8 dtype or a
-            three-channel BGR shape.
+def extract_candidates(
+    markers: np.ndarray,
+    min_area: int = MIN_AREA
+) -> list:
     """
+    Extracts individual candidate regions from watershed labels.
+
+    Returns:
+        List of (x, y, width, height, area) tuples.
+    """
+
+    candidates = []
+
+    unique_labels = np.unique(markers)
+
+    for label_id in unique_labels:
+
+        # Ignore background and watershed boundaries
+        if label_id <= 1:
+            continue
+
+        cell_mask = np.uint8(
+            markers == label_id
+        )
+
+        area = cv2.countNonZero(cell_mask)
+
+        if area < min_area:
+            continue
+
+        x, y, w, h = cv2.boundingRect(cell_mask)
+
+        candidates.append(
+            (int(x), int(y), int(w), int(h), int(area))
+        )
+
+    return candidates
+
+
+def detect_candidates(processed_img: np.ndarray) -> dict:
+    """
+    Detects candidate cells using Adaptive Thresholding and Watershed.
+
+    Args:
+        processed_img: Preprocessed three-channel BGR image.
+
+    Returns:
+        Dictionary containing:
+            binary: Thresholded binary image.
+            inverted_binary: Foreground mask.
+            distance: Distance transform.
+            sure_fg: Sure foreground markers.
+            watershed_labels: Watershed label map.
+            candidates: Individual candidate bounding boxes.
+    """
+
     if not isinstance(processed_img, np.ndarray):
         raise TypeError("processed_img must be a NumPy array.")
-    
+
     if processed_img.dtype != np.uint8:
         raise ValueError("processed_img must have uint8 dtype.")
-    
+
     if processed_img.ndim != 3 or processed_img.shape[2] != 3:
         raise ValueError("processed_img must be a BGR image.")
-    
+
+    # 1. Convert to grayscale
     gray = cv2.cvtColor(
         processed_img,
         cv2.COLOR_BGR2GRAY
     )
-    
-    _, binary = cv2.threshold(
+
+    # 2. Adaptive Thresholding
+    binary = cv2.adaptiveThreshold(
         gray,
-        0, # THRESHOLD_VALUE,
         255,
-        cv2.THRESH_BINARY + cv2.THRESH_OTSU
+        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+        cv2.THRESH_BINARY,
+        ADAPTIVE_BLOCK_SIZE,
+        ADAPTIVE_C
     )
-    
+
+    # 3. Create morphology kernel
     if MORPH_KERNEL_SHAPE == "ellipse":
         kernel = cv2.getStructuringElement(
             cv2.MORPH_ELLIPSE,
@@ -101,42 +186,38 @@ def detect_candidates(processed_img:np.ndarray) -> dict:
             MORPH_KERNEL_SIZE,
             dtype=np.uint8
         )
-    
-    binary = cv2.morphologyEx(
-        binary,
-        cv2.MORPH_OPEN,
-        kernel
-    )
-    
-    binary = cv2.morphologyEx(
-        binary,
-        cv2.MORPH_CLOSE,
-        kernel
-    )
-    
+
+    # 4. Convert to foreground mask
     inverted_binary = cv2.bitwise_not(binary)
-    
-    num_labels, labels, stats, centroids = (
-        cv2.connectedComponentsWithStats(
-            inverted_binary,
-            connectivity=8
-        )
+
+    # 5. Morphological Opening
+    inverted_binary = cv2.morphologyEx(
+        inverted_binary,
+        cv2.MORPH_OPEN,
+        kernel,
+        iterations=MORPH_ITERATIONS
     )
-    
-    candidates = []
-    
-    for label_id in range(1, num_labels):
-        x, y, w, h, area = stats[label_id]
-        
-        if area >= MIN_AREA:
-            candidates.append(
-                (int(x), int(y), int(w), int(h), int(area))
-            )
-    
-    candidates = apply_nms(candidates)
-    
+
+    # Update binary after morphology
+    binary = cv2.bitwise_not(inverted_binary)
+
+    # 6. Apply Watershed
+    markers, distance, sure_fg = apply_watershed(
+        processed_img,
+        inverted_binary
+    )
+
+    # 7. Extract individual candidates
+    candidates = extract_candidates(
+        markers,
+        min_area=MIN_AREA
+    )
+
     return {
         "binary": binary,
         "inverted_binary": inverted_binary,
+        "distance": distance,
+        "sure_fg": sure_fg,
+        "watershed_labels": markers,
         "candidates": candidates
     }
