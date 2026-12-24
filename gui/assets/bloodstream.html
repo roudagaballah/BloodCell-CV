@@ -1,0 +1,150 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;padding:0;background:#F0E6E2;overflow:hidden}
+#wrap{position:relative;height:500px;border-radius:22px;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 50%,#F0E6E2 30%,#D98B91 130%);}
+canvas{display:block;width:100%;height:100%}
+#key{position:absolute;left:14px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;font:500 12px 'Segoe UI',sans-serif;color:#F0E6E2}
+#key span{background:rgba(38,59,74,.82);border-radius:99px;padding:5px 12px}
+#key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+#pause{position:absolute;right:14px;bottom:12px;border:0;border-radius:99px;padding:6px 14px;background:rgba(38,59,74,.82);color:#F0E6E2;cursor:pointer;font:500 12px 'Segoe UI',sans-serif}
+</style></head><body>
+<div id="wrap">
+ <canvas id="c" role="img" aria-label="Animated blood vessel with red cells, white cells and platelets flowing through it"></canvas>
+ <div id="key"><span><i style="background:#B95768"></i>Red blood cell</span><span><i style="background:#F0E6E2"></i>White blood cell</span><span><i style="background:#D98B91"></i>Platelet</span></div>
+ <button id="pause" type="button">Pause</button>
+</div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),TAU=Math.PI*2;
+let W=0,H=0,DPR=1,S=1,cells=[],sprites={},clock=0,last=null,paused=false;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,between=(a,b)=>a+(b-a)*rnd();
+
+function sprite(size,paint,blur){const c=document.createElement('canvas'),pad=blur*3+4,d=(size+pad)*2;
+ c.width=c.height=Math.ceil(d*DPR);const g=c.getContext('2d');g.scale(DPR,DPR);g.translate(d/2,d/2);
+ if(blur)g.filter=`blur(${blur*DPR}px)`;paint(g,size);return {c,d};}
+
+function rbcFace(g,r){
+ let f=g.createRadialGradient(-r*.3,-r*.35,r*.1,0,0,r);
+ f.addColorStop(0,'#e07b86');f.addColorStop(.45,'#b23d55');f.addColorStop(.85,'#8a2b43');f.addColorStop(1,'#5e1f33');
+ g.fillStyle=f;g.beginPath();g.arc(0,0,r,0,TAU);g.fill();
+ // biconcave centre: shaded dimple with a lit lower lip
+ f=g.createRadialGradient(r*.1,r*.14,0,0,0,r*.56);
+ f.addColorStop(0,'rgba(226,128,138,.95)');f.addColorStop(.6,'rgba(150,45,68,.85)');f.addColorStop(1,'rgba(138,43,67,0)');
+ g.fillStyle=f;g.beginPath();g.arc(0,0,r*.56,0,TAU);g.fill();
+ g.strokeStyle='rgba(255,215,215,.45)';g.lineWidth=r*.09;g.lineCap='round';
+ g.beginPath();g.arc(0,0,r*.78,Math.PI*1.05,Math.PI*1.55);g.stroke();
+}
+function wbc(g,r){
+ g.shadowColor='rgba(60,20,40,.35)';g.shadowBlur=r*.35;
+ let f=g.createRadialGradient(-r*.35,-r*.4,r*.05,0,0,r);
+ f.addColorStop(0,'#fffaf7');f.addColorStop(.55,'#eadfe2');f.addColorStop(1,'#bfa9b8');
+ g.fillStyle=f;g.beginPath();
+ for(let i=0;i<=90;i++){const a=i/90*TAU,k=1+.035*Math.sin(a*11)+.02*Math.sin(a*23+1);
+  i?g.lineTo(Math.cos(a)*r*k,Math.sin(a)*r*k):g.moveTo(r*k,0);}
+ g.fill();g.shadowBlur=0;
+ for(let i=0;i<150;i++){const a=rnd()*TAU,d=Math.sqrt(rnd())*r*.86;
+  g.fillStyle=rnd()<.5?'rgba(185,87,104,.35)':'rgba(77,133,128,.3)';
+  g.beginPath();g.arc(Math.cos(a)*d,Math.sin(a)*d,between(.6,1.6)*S,0,TAU);g.fill();}
+ const lobes=[[-.3,-.14,.27],[.08,-.31,.23],[.31,.04,.25],[.04,.3,.21]];
+ g.strokeStyle='#5b3a66';g.lineWidth=r*.1;g.lineJoin='round';g.beginPath();
+ lobes.forEach(([x,y],i)=>i?g.lineTo(x*r,y*r):g.moveTo(x*r,y*r));g.stroke();
+ lobes.forEach(([x,y,s])=>{const n=g.createRadialGradient(x*r-s*r*.3,y*r-s*r*.3,1,x*r,y*r,s*r);
+  n.addColorStop(0,'#8a639a');n.addColorStop(1,'#452a55');g.fillStyle=n;
+  g.beginPath();g.ellipse(x*r,y*r,s*r,s*r*.86,x*3,0,TAU);g.fill();});
+}
+function platelet(g,r){
+ const f=g.createRadialGradient(-r*.3,-r*.3,1,0,0,r*1.2);
+ f.addColorStop(0,'#fbe3df');f.addColorStop(.6,'#e3a2a3');f.addColorStop(1,'#a8657a');
+ g.fillStyle=f;g.beginPath();
+ const n=9,pts=Array.from({length:n},(_,i)=>{const a=i/n*TAU,d=r*between(.7,1.3);return [Math.cos(a)*d,Math.sin(a)*d*.72];});
+ g.moveTo((pts[0][0]+pts[n-1][0])/2,(pts[0][1]+pts[n-1][1])/2);
+ pts.forEach((p,i)=>{const q=pts[(i+1)%n];g.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2);});
+ g.fill();g.fillStyle='rgba(114,47,69,.55)';
+ for(let i=0;i<5;i++){g.beginPath();g.arc(between(-.45,.45)*r,between(-.3,.3)*r,r*.11,0,TAU);g.fill();}
+}
+
+const centre=x=>H*.5+H*.085*Math.sin(x/W*TAU*.85+.6);
+const slope=x=>H*.085*TAU*.85/W*Math.cos(x/W*TAU*.85+.6);
+const radius=x=>H*.335*(1+.05*Math.sin(x/W*TAU*1.9+2));
+
+function build(){
+ seed=7;S=Math.max(.62,Math.min(1,W/900));
+ const layers=[{scale:.55,blur:2.2,alpha:.55,speed:.55},{scale:.8,blur:.7,alpha:.85,speed:.78},{scale:1.08,blur:0,alpha:1,speed:1}];
+ sprites={rbc:layers.map(l=>sprite(25*S*l.scale,rbcFace,l.blur)),
+  wbc:layers.map(l=>sprite(46*S*l.scale,wbc,l.blur)),
+  plt:layers.map(l=>sprite(9*S*l.scale,platelet,l.blur))};
+ cells=[];const span=W+240;
+ const add=(type,count,layer,size)=>{for(let i=0;i<count;i++){
+  let lane=between(-1,1);if(type==='wbc')lane=(i%2?1:-1)*between(.35,.85);
+  cells.push({type,layer,size:size*S*layers[layer].scale,lane,x:(i+rnd()*.8)/count*span,
+   spin:between(0,TAU),vs:between(.35,1.3)*(rnd()<.5?-1:1),tilt:between(-.6,.6),phase:between(0,TAU),
+   v:layers[layer].speed*between(.9,1.1),alpha:layers[layer].alpha});}};
+ const n=W/1000;
+ add('rbc',Math.round(46*n)+8,0,25);add('rbc',Math.round(30*n)+6,1,25);add('rbc',Math.round(20*n)+5,2,25);
+ add('plt',Math.round(18*n)+5,1,9);add('plt',Math.round(14*n)+4,2,9);
+ add('wbc',1,1,46);add('wbc',Math.max(2,Math.round(3*n)),2,46);
+ cells.sort((a,b)=>a.layer-b.layer||(a.type==='wbc')-(b.type==='wbc'));
+}
+
+function path(offset){ctx.beginPath();
+ for(let x=-30;x<=W+30;x+=14)ctx.lineTo(x,centre(x)-radius(x)-offset);
+ for(let x=W+30;x>=-30;x-=14)ctx.lineTo(x,centre(x)+radius(x)+offset);ctx.closePath();}
+
+function vessel(){
+ ctx.save();ctx.shadowColor='rgba(94,31,51,.45)';ctx.shadowBlur=36;ctx.shadowOffsetY=14;
+ path(27*S);ctx.fillStyle='#B95768';ctx.fill();ctx.restore();
+ path(17*S);ctx.fillStyle='#D98B91';ctx.fill();
+ path(5*S);ctx.fillStyle='#722F45';ctx.fill();
+ const g=ctx.createLinearGradient(0,H*.14,0,H*.86);
+ g.addColorStop(0,'#5a1d31');g.addColorStop(.22,'#a94b5d');g.addColorStop(.5,'#dc9a9d');g.addColorStop(.78,'#a94b5d');g.addColorStop(1,'#5a1d31');
+ path(0);ctx.fillStyle=g;ctx.fill();
+}
+function endothelium(){ // flattened lining cells along both walls
+ for(const side of [-1,1])for(let x=20;x<W+40;x+=74*S){
+  const y=centre(x)+side*(radius(x)+9*S);ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan(slope(x)));
+  ctx.fillStyle='rgba(240,230,226,.35)';ctx.beginPath();ctx.ellipse(0,0,30*S,5*S,0,0,TAU);ctx.fill();
+  ctx.fillStyle='rgba(114,47,69,.7)';ctx.beginPath();ctx.ellipse(0,0,8*S,3*S,0,0,TAU);ctx.fill();ctx.restore();}
+}
+
+function draw(c){
+ const span=W+240,x=((c.x%span)+span)%span-120,r=radius(x);
+ const room=Math.max(0,r-c.size*1.05);
+ const y=centre(x)+c.lane*room+Math.sin(clock*.9+c.phase)*(c.type==='wbc'?2:6)*S;
+ const s=sprites[c.type==='rbc'?'rbc':c.type==='wbc'?'wbc':'plt'][c.layer];
+ ctx.save();ctx.globalAlpha=c.alpha;ctx.translate(x,y);
+ if(c.type==='rbc'){
+  // tumbling disc: foreshorten the face and keep a visible rim for thickness
+  ctx.rotate(c.tilt+Math.atan(slope(x))+Math.sin(clock*.5+c.phase)*.3);
+  const k=.34+.66*Math.abs(Math.cos(c.spin+clock*c.vs));
+  const thick=c.size*.36*(1-k);
+  ctx.fillStyle='#5e1f33';
+  for(let i=4;i>0;i--){ctx.beginPath();ctx.ellipse(0,thick*i/4,c.size,c.size*k,0,0,TAU);ctx.fill();}
+  ctx.scale(1,k);
+ }else if(c.type==='wbc'){ctx.rotate(c.spin+x/(c.size*3.4));} // rolls along the wall
+ else{ctx.rotate(c.spin+clock*c.vs*1.4);}
+ ctx.drawImage(s.c,-s.d/2,-s.d/2,s.d,s.d);ctx.restore();
+}
+
+function frame(t){
+ const dt=last===null?0:Math.min(.05,(t-last)/1000);last=t;
+ if(!paused){const rate=reduced?.25:1;clock+=dt*rate;
+  for(const c of cells){const profile=1-.55*c.lane*c.lane; // laminar flow: fastest mid-vessel
+   const speed=c.type==='wbc'?42:c.type==='plt'?95:118;c.x+=speed*S*c.v*profile*dt*rate*(1+.14*Math.sin(clock*4.6));}}
+ ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
+ vessel();endothelium();
+ ctx.save();path(0);ctx.clip();cells.forEach(draw);
+ const sheen=ctx.createLinearGradient(0,H*.14,0,H*.86);
+ sheen.addColorStop(0,'rgba(60,10,30,.45)');sheen.addColorStop(.3,'rgba(255,230,230,.08)');sheen.addColorStop(.7,'rgba(255,230,230,0)');sheen.addColorStop(1,'rgba(60,10,30,.45)');
+ ctx.fillStyle=sheen;ctx.fillRect(0,0,W,H);ctx.restore();
+ requestAnimationFrame(frame);
+}
+function resize(){const r=cv.getBoundingClientRect();if(!r.width)return;
+ if(Math.abs(r.width-W)<2&&Math.abs(r.height-H)<2)return;
+ W=r.width;H=r.height;DPR=Math.min(2,devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;build();}
+new ResizeObserver(resize).observe(cv);resize();requestAnimationFrame(frame);
+document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Play':'Pause';};
+})();
+</script></body></html>

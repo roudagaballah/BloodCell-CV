@@ -1,0 +1,251 @@
+{
+  "model_name": "XGBoost (200 trees, depth 6)",
+  "exported": "2026-12-24",
+  "feature_columns": [
+    "Area",
+    "Perimeter",
+    "Circularity",
+    "Aspect_Ratio",
+    "Solidity",
+    "Extent",
+    "GLCM_Contrast",
+    "GLCM_Dissimilarity",
+    "GLCM_Homogeneity",
+    "GLCM_Energy",
+    "GLCM_Correlation",
+    "LBP_0",
+    "LBP_1",
+    "LBP_2",
+    "LBP_3",
+    "LBP_4",
+    "LBP_5",
+    "LBP_6",
+    "LBP_7",
+    "LBP_8",
+    "LBP_9",
+    "Red_Mean",
+    "Red_Std",
+    "Green_Mean",
+    "Green_Std",
+    "Blue_Mean",
+    "Blue_Std"
+  ],
+  "class_names": [
+    "WBC",
+    "RBC",
+    "Platelet",
+    "Background"
+  ],
+  "params": {
+    "n_estimators": 200,
+    "learning_rate": 0.1,
+    "max_depth": 6,
+    "random_state": 42,
+    "eval_metric": "mlogloss"
+  },
+  "rows": {
+    "train": 35467,
+    "val": 10394,
+    "test": 5345
+  },
+  "versions": {
+    "python": "3.13.18",
+    "xgboost": "3.5.0",
+    "scikit-learn": "1.9.1",
+    "numpy": "2.5.3"
+  },
+  "candidate_metrics": {
+    "val": {
+      "accuracy": 0.9808543390417549,
+      "num_samples": 10394,
+      "per_class": {
+        "WBC": {
+          "precision": 0.9393939393939394,
+          "recall": 0.7948717948717948,
+          "f1": 0.8611111111111112,
+          "support": 39
+        },
+        "RBC": {
+          "precision": 0.9679643146796432,
+          "recall": 0.959019686621133,
+          "f1": 0.9634712411705348,
+          "support": 2489
+        },
+        "Platelet": {
+          "precision": 1.0,
+          "recall": 0.4444444444444444,
+          "f1": 0.6153846153846154,
+          "support": 18
+        },
+        "Background": {
+          "precision": 0.9850386712311399,
+          "recall": 0.9899337410805301,
+          "f1": 0.9874801398156975,
+          "support": 7848
+        }
+      },
+      "macro_avg": {
+        "precision": 0.9730992313261806,
+        "recall": 0.7970674167544756,
+        "f1": 0.8568617768704897
+      },
+      "weighted_avg": {
+        "precision": 0.9808046021450818,
+        "recall": 0.9808543390417549,
+        "f1": 0.9806123064226776
+      },
+      "confusion_matrix": {
+        "labels": [
+          "WBC",
+          "RBC",
+          "Platelet",
+          "Background"
+        ],
+        "matrix": [
+          [
+            31,
+            2,
+            0,
+            6
+          ],
+          [
+            0,
+            2387,
+            0,
+            102
+          ],
+          [
+            0,
+            0,
+            8,
+            10
+          ],
+          [
+            2,
+            77,
+            0,
+            7769
+          ]
+        ]
+      }
+    },
+    "test": {
+      "accuracy": 0.9794200187090739,
+      "num_samples": 5345,
+      "per_class": {
+        "WBC": {
+          "precision": 0.8823529411764706,
+          "recall": 1.0,
+          "f1": 0.9375,
+          "support": 15
+        },
+        "RBC": {
+          "precision": 0.9608626198083067,
+          "recall": 0.9555202541699762,
+          "f1": 0.9581839904420549,
+          "support": 1259
+        },
+        "Platelet": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1": 0.8571428571428571,
+          "support": 12
+        },
+        "Background": {
+          "precision": 0.985492992377674,
+          "recall": 0.9874353288987435,
+          "f1": 0.9864632045286734,
+          "support": 4059
+        }
+      },
+      "macro_avg": {
+        "precision": 0.9571771383406128,
+        "recall": 0.9232388957671799,
+        "f1": 0.9348225130283965
+      },
+      "weighted_avg": {
+        "precision": 0.9794344973839633,
+        "recall": 0.9794200187090739,
+        "f1": 0.9793743695854343
+      },
+      "confusion_matrix": {
+        "labels": [
+          "WBC",
+          "RBC",
+          "Platelet",
+          "Background"
+        ],
+        "matrix": [
+          [
+            15,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1203,
+            0,
+            56
+          ],
+          [
+            0,
+            0,
+            9,
+            3
+          ],
+          [
+            2,
+            49,
+            0,
+            4008
+          ]
+        ]
+      }
+    }
+  },
+  "detection_test": {
+    "iou_threshold": 0.5,
+    "mAP": 0.30818245407605244,
+    "mean_iou": 0.7707213176161936,
+    "per_class": {
+      "WBC": {
+        "AP": 0.10008803319867357,
+        "precision": 0.7142857142857143,
+        "recall": 0.11278195488721804,
+        "f1": 0.19480519480519476,
+        "mean_iou": 0.6897593120128038,
+        "tp": 15,
+        "fp": 6,
+        "fn": 118,
+        "num_gt": 133,
+        "num_detections": 21
+      },
+      "RBC": {
+        "AP": 0.6941750724697169,
+        "precision": 0.881791483113069,
+        "recall": 0.7068864037669217,
+        "f1": 0.7847108787977785,
+        "mean_iou": 0.7731922182215057,
+        "tp": 1201,
+        "fp": 161,
+        "fn": 498,
+        "num_gt": 1699,
+        "num_detections": 1362
+      },
+      "Platelet": {
+        "AP": 0.13028425655976678,
+        "precision": 0.5,
+        "recall": 0.1836734693877551,
+        "f1": 0.26865671641791045,
+        "mean_iou": 0.5759300350685315,
+        "tp": 9,
+        "fp": 9,
+        "fn": 40,
+        "num_gt": 49,
+        "num_detections": 18
+      }
+    },
+    "num_images": 126
+  }
+}
