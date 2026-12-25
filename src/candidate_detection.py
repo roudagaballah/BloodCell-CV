@@ -2,7 +2,6 @@ import cv2
 import numpy as np
 
 from config.params import (
-    MORPH_KERNEL_SIZE,
     MORPH_KERNEL_SIZE_CLOSE,
     MORPH_KERNEL_SIZE_OPEN,
     MORPH_KERNEL_SHAPE,
@@ -10,95 +9,7 @@ from config.params import (
     ADAPTIVE_BLOCK_SIZE,
     ADAPTIVE_C,
     MORPH_ITERATIONS,
-    WATERSHED_DISTANCE_RATIO,
-    WATERSHED_DILATION_ITERATIONS,
 )
-
-
-def apply_watershed(
-    image: np.ndarray,
-    binary_mask: np.ndarray,
-    distance_ratio: float = WATERSHED_DISTANCE_RATIO,
-    dilation_iterations: int = WATERSHED_DILATION_ITERATIONS,
-) -> tuple:
-    distance = cv2.distanceTransform(
-        binary_mask,
-        cv2.DIST_L2,
-        5
-    )
-    
-    max_distance = distance.max()
-    
-    if max_distance == 0:
-        empty = np.zeros_like(binary_mask, dtype=np.int32)
-        return empty, distance, np.zeros_like(binary_mask)
-    
-    _, sure_fg = cv2.threshold(
-        distance,
-        distance_ratio * max_distance,
-        255,
-        cv2.THRESH_BINARY
-    )
-    
-    sure_fg = np.uint8(sure_fg)
-    
-    kernel = cv2.getStructuringElement(
-        cv2.MORPH_ELLIPSE,
-        MORPH_KERNEL_SIZE
-    )
-    
-    sure_bg = cv2.dilate(
-        binary_mask,
-        kernel,
-        iterations=dilation_iterations
-    )
-    
-    unknown = cv2.subtract(
-        sure_bg,
-        sure_fg
-    )
-    
-    num_labels, markers = cv2.connectedComponents(
-        sure_fg,
-        connectivity=8
-    )
-    
-    markers = markers + 1
-    markers[unknown == 255] = 0
-    
-    markers = cv2.watershed(
-        image.copy(),
-        markers
-    )
-    
-    return markers, distance, sure_fg
-
-
-def extract_candidates(markers: np.ndarray, min_area:int=MIN_AREA) -> list:
-    candidates = []
-    
-    unique_labels = np.unique(markers)
-    
-    for label_id in unique_labels:
-        if label_id <= 1:
-            continue
-        
-        cell_mask = np.uint8(
-            markers == label_id
-        )
-        
-        area = cv2.countNonZero(cell_mask)
-        
-        if area < min_area:
-            continue
-        
-        x, y, w, h = cv2.boundingRect(cell_mask)
-        
-        candidates.append(
-            (int(x), int(y), int(w), int(h), int(area))
-        )
-        
-    return candidates
 
 
 def components_with_stats(binary_mask:np.ndarray, min_area:int=MIN_AREA) -> tuple:
@@ -196,19 +107,11 @@ def detect_candidates(processed_img: np.ndarray) -> dict:
     
     binary = cv2.bitwise_not(inverted_binary)
     
-    markers, distance, sure_fg = apply_watershed(
-        processed_img,
-        inverted_binary
-    )
-    
     inverted_binary = fill_holes(inverted_binary)
     candidates, _, _, _ = components_with_stats(inverted_binary)
     
     return {
         "binary": binary,
         "inverted_binary": inverted_binary,
-        "distance": distance,
-        "sure_fg": sure_fg,
-        "watershed_labels": markers,
         "candidates": candidates
     }

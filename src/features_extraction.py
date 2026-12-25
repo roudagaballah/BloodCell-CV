@@ -12,7 +12,17 @@ from skimage.feature import (
 
 
 def extract_geometrical_features(contour):
-    area = cv2.contourArea(contour)
+    if contour is None or not isinstance(contour, np.ndarray) or len(contour) < 3:
+        return {
+            "Area": 0.0,
+            "Perimeter": 0.0,
+            "Circularity": 0.0,
+            "Aspect_Ratio": 0.0,
+            "Solidity": 0.0,
+            "Extent": 0.0,
+        }
+
+    area = float(cv2.contourArea(contour))
     perimeter = cv2.arcLength(contour, True)
     
     if perimeter > 0:
@@ -26,13 +36,45 @@ def extract_geometrical_features(contour):
         aspect_ratio = width / height
     else:
         aspect_ratio = 0
+
+    hull_area = float(cv2.contourArea(cv2.convexHull(contour)))
+    solidity = area / hull_area if hull_area > 0.0 else 0.0
+    bounding_box_area = width * height
+    extent = area / bounding_box_area if bounding_box_area > 0 else 0.0
         
     return {
         "Area": area,
         "Perimeter": perimeter,
         "Circularity": circularity,
-        "Aspect_Ratio": aspect_ratio
+        "Aspect_Ratio": aspect_ratio,
+        "Solidity": solidity,
+        "Extent": extent,
     }
+
+
+def extract_largest_contour(mask, min_area=0.0):
+    if not isinstance(mask, np.ndarray):
+        raise TypeError("Mask must be a NumPy array.")
+    if mask.ndim != 2:
+        raise ValueError("Mask must be a two-dimensional NumPy array.")
+
+    contours, _ = cv2.findContours(
+        mask.copy(),
+        cv2.RETR_EXTERNAL,
+        cv2.CHAIN_APPROX_SIMPLE,
+    )
+    if not contours:
+        return None
+
+    valid_contours = [
+        contour
+        for contour in contours
+        if cv2.contourArea(contour) >= min_area
+    ]
+    if not valid_contours:
+        return None
+
+    return max(valid_contours, key=cv2.contourArea)
 
 
 def extract_glcm_features(cell_image):
