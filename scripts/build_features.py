@@ -1,5 +1,3 @@
-"""Build feature CSVs from the TXL-PBC images."""
-
 from __future__ import annotations
 
 import sys
@@ -35,8 +33,6 @@ from src.preprocess import preprocess_image, transform_boxes
 
 
 class BuildFeatures:
-    """Process images into a DataFrame and save it as a CSV."""
-
     MATCH_IOU = 0.5
     IGNORE_IOU = 0.3
     METADATA_COLUMNS = (
@@ -49,7 +45,7 @@ class BuildFeatures:
         "class_id",
         "class_name",
     )
-
+    
     def __init__(self, split: str) -> None:
         if split not in SPLITS:
             raise ValueError(f"Unknown split: {split}")
@@ -58,26 +54,28 @@ class BuildFeatures:
         self.columns = [*self.METADATA_COLUMNS, *feature_columns()]
         self.output_path = PROCESSED_DATA_DIR / FEATURE_CSV_BY_SPLIT[split].name
         self.data_root = RAW_DATA_DIR
-
+    
     @property
     def dataframe(self) -> pd.DataFrame:
         return pd.DataFrame(self.rows, columns=self.columns)
-
+    
     def process_image(self, image_path: Path) -> None:
-        """Detect candidates, match labels, and add their feature rows."""
         image_path = Path(image_path)
+        
         label_path = label_path_for(image_path, self.data_root)
+        labels = load_yolo_labels(label_path)
         
         image = read_image(image_path)
         processed, transform = preprocess_image(image)
         detection = detect_candidates(processed)
-        labels = load_yolo_labels(label_path)
+        
         gt_classes, gt_boxes = yolo_to_xyxy(labels, image.shape[1], image.shape[0])
         gt_boxes = transform_boxes(gt_boxes, transform, target=processed.shape[0])
         
         for candidate in detection["candidates"]:
             x, y, width, height, _ = map(int, candidate)
             candidate_box = (x, y, x + width, y + height)
+            
             best_iou = 0.0
             best_class_id = None
             
@@ -122,14 +120,14 @@ class BuildFeatures:
             contours, _ = cv2.findContours(
                 mask_crop.copy(), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
             )
-            if contours:
+            if contours: 
                 contour = max(contours, key=cv2.contourArea)
             else:
                 contour = np.array(
                     [[[0, 0]], [[width - 1, 0]], [[width - 1, height - 1]], [[0, height - 1]]],
                     dtype=np.int32,
                 )
-                
+            
             features = extract_geometrical_features(contour)
             contour_area = cv2.contourArea(contour)
             hull_area = cv2.contourArea(cv2.convexHull(contour))
@@ -146,9 +144,8 @@ class BuildFeatures:
                 }
             )
             self.rows.append(row)
-            
+    
     def save_csv(self) -> None:
-        """Save all processed image rows to the split CSV."""
         self.output_path.parent.mkdir(parents=True, exist_ok=True)
         self.dataframe.to_csv(self.output_path, index=False)
         print(f"Saved {self.output_path}")

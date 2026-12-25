@@ -1,5 +1,3 @@
-"""Drawing helpers for model detections."""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -13,7 +11,6 @@ from src.detector import postprocess_detections
 
 
 def _hex_to_bgr(color: str) -> tuple[int, int, int]:
-    """Convert a ``#RRGGBB`` config color to OpenCV's BGR order."""
     value = color.lstrip("#")
     if len(value) != 6:
         raise ValueError(f"Expected a #RRGGBB color, received {color!r}.")
@@ -28,16 +25,11 @@ def draw_detections(
     confidence_threshold: float = 0.0,
     iou_threshold: float = NMS_IOU_THRESHOLD,
 ) -> np.ndarray:
-    """Draw filtered cell detections on a BGR image.
-
-    Background predictions are discarded and same-class duplicates are
-    suppressed before drawing. Detection boxes use pixel ``xyxy`` coordinates.
-    """
     if not isinstance(image, np.ndarray) or image.dtype != np.uint8:
         raise ValueError("image must be a uint8 NumPy array.")
     if image.ndim != 3 or image.shape[2] != 3:
         raise ValueError("image must be a three-channel BGR image.")
-
+    
     output = image.copy()
     height, width = output.shape[:2]
     filtered = postprocess_detections(
@@ -45,7 +37,7 @@ def draw_detections(
         confidence_threshold=confidence_threshold,
         iou_threshold=iou_threshold,
     )
-
+    
     for detection in filtered:
         class_id = int(detection["class_id"])
         class_name = MODEL_CLASS_ID_TO_NAME[class_id]
@@ -56,7 +48,7 @@ def draw_detections(
         y2 = min(max(y2, 0), height - 1)
         if x2 <= x1 or y2 <= y1:
             continue
-
+        
         color = _hex_to_bgr(CLASS_COLORS[class_name])
         cv2.rectangle(output, (x1, y1), (x2, y2), color, 2)
         label = f"{class_name} {float(detection['confidence']):.2f}"
@@ -71,5 +63,5 @@ def draw_detections(
             1,
             cv2.LINE_AA,
         )
-
+        
     return output
