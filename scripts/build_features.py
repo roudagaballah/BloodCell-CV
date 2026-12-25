@@ -67,26 +67,20 @@ class BuildFeatures:
         """Detect candidates, match labels, and add their feature rows."""
         image_path = Path(image_path)
         label_path = label_path_for(image_path, self.data_root)
-        if not label_path.exists():
-            raise FileNotFoundError(f"Label file not found: {label_path}")
-
+        
         image = read_image(image_path)
         processed, transform = preprocess_image(image)
         detection = detect_candidates(processed)
         labels = load_yolo_labels(label_path)
         gt_classes, gt_boxes = yolo_to_xyxy(labels, image.shape[1], image.shape[0])
         gt_boxes = transform_boxes(gt_boxes, transform, target=processed.shape[0])
-
-        for class_id in gt_classes:
-            if int(class_id) not in CLASS_NAMES:
-                raise ValueError(f"Unknown ground-truth class ID: {class_id}")
-
+        
         for candidate in detection["candidates"]:
             x, y, width, height, _ = map(int, candidate)
             candidate_box = (x, y, x + width, y + height)
             best_iou = 0.0
             best_class_id = None
-
+            
             for class_id, gt_box in zip(gt_classes, gt_boxes):
                 left = max(candidate_box[0], gt_box[0])
                 top = max(candidate_box[1], gt_box[1])
@@ -102,7 +96,7 @@ class BuildFeatures:
                 if iou > best_iou:
                     best_iou = iou
                     best_class_id = int(class_id)
-
+                    
             if best_class_id is not None and best_iou >= self.MATCH_IOU:
                 class_id = MODEL_CLASS_IDS[CLASS_NAMES[best_class_id]]
                 class_name = CLASS_NAMES[best_class_id]
@@ -111,7 +105,7 @@ class BuildFeatures:
                 class_name = BACKGROUND_CLASS_NAME
             else:
                 continue
-
+            
             row: dict[str, object] = {
                 "image_id": image_path.name,
                 "candidate_x": x,
@@ -122,7 +116,7 @@ class BuildFeatures:
                 "class_id": class_id,
                 "class_name": class_name,
             }
-
+            
             crop = processed[y:y + height, x:x + width]
             mask_crop = detection["inverted_binary"][y:y + height, x:x + width]
             contours, _ = cv2.findContours(
@@ -135,7 +129,7 @@ class BuildFeatures:
                     [[[0, 0]], [[width - 1, 0]], [[width - 1, height - 1]], [[0, height - 1]]],
                     dtype=np.int32,
                 )
-
+                
             features = extract_geometrical_features(contour)
             contour_area = cv2.contourArea(contour)
             hull_area = cv2.contourArea(cv2.convexHull(contour))
@@ -152,7 +146,7 @@ class BuildFeatures:
                 }
             )
             self.rows.append(row)
-
+            
     def save_csv(self) -> None:
         """Save all processed image rows to the split CSV."""
         self.output_path.parent.mkdir(parents=True, exist_ok=True)

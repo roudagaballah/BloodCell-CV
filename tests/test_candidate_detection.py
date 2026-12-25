@@ -79,6 +79,21 @@ def test_candidates_within_image_bounds():
         assert y + h <= 256
 
 
+def test_candidates_detect_foreground_not_background():
+    image = np.full((256, 256, 3), 255, dtype=np.uint8)
+    cv2.circle(image, (128, 128), 25, (40, 40, 40), -1)
+
+    result = detect_candidates(image)
+
+    assert len(result["candidates"]) == 1
+    x, y, width, height, area = result["candidates"][0]
+    assert 100 <= x <= 128
+    assert 100 <= y <= 128
+    assert width < 100
+    assert height < 100
+    assert area < 5000
+
+
 def test_reproducibility():
     image = np.zeros((256, 256, 3), dtype=np.uint8)
     cv2.circle(image, (128, 128), 30, (255, 255, 255), -1)
@@ -171,3 +186,14 @@ def test_components_with_stats_extracts_candidates():
     assert labels.shape == (64, 64)
     assert stats.shape[1] == 5
     assert centroids.shape[1] == 2
+
+
+def test_components_with_stats_filters_small_components():
+    mask = np.zeros((64, 64), dtype=np.uint8)
+    cv2.rectangle(mask, (2, 2), (3, 3), 255, -1)
+    cv2.circle(mask, (32, 32), 5, 255, -1)
+
+    candidates, _, _, _ = components_with_stats(mask, min_area=10)
+
+    assert len(candidates) == 1
+    assert candidates[0][4] >= 10

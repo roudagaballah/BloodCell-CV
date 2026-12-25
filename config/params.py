@@ -75,7 +75,7 @@ TARGET_SIZE = 256
 PAD_MODE = "background"
 
 # Preserve small platelet details.
-BLUR_KERNEL = (1, 1)
+BLUR_KERNEL = (3, 3)
 
 # CLAHE settings.
 CLAHE_CLIP = 1.5
@@ -141,6 +141,8 @@ BG_PATCH_SIZE = 24
 THRESHOLD_VALUE = 120
 
 # Morphological refinement
+MORPH_KERNEL_SIZE_CLOSE = (5, 5)
+MORPH_KERNEL_SIZE_OPEN = (3, 3)
 MORPH_KERNEL_SIZE = (3, 3)
 MORPH_KERNEL_SHAPE = "ellipse"
 
@@ -154,8 +156,8 @@ NMS_IOU_THRESHOLD = 0.3
 # USE_WATERSHED = False
 
 # Adaptive Threshold
-ADAPTIVE_BLOCK_SIZE = 21
-ADAPTIVE_C = 5
+ADAPTIVE_BLOCK_SIZE = 61
+ADAPTIVE_C = 6
 
 # Morphology
 MORPH_ITERATIONS = 1
@@ -165,7 +167,7 @@ WATERSHED_DISTANCE_RATIO = 0.2
 WATERSHED_DILATION_ITERATIONS = 3
 
 # Candidate Detection
-MIN_AREA = 50
+MIN_AREA = 80
 
 # =============================================================================
 # 04 - Feature Extraction

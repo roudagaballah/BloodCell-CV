@@ -146,33 +146,6 @@ def apply_gaussian_blur(img, kernel=BLUR_KERNEL):
     return cv2.GaussianBlur(img, kernel, 0)
 
 
-def apply_clahe(img, clip=CLAHE_CLIP, grid=CLAHE_GRID):
-    """Enhances image contrast using CLAHE on the lightness channel.
-
-    Args:
-        img: BGR uint8 image.
-        clip: CLAHE contrast-limiting threshold.
-        grid: Size of the CLAHE tile grid.
-
-    Returns:
-        The contrast-enhanced BGR uint8 image.
-
-    Raises:
-        ValueError: If the image is invalid.
-    """
-    check_image(img)
-    
-    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
-    l_ch, a_ch, b_ch = cv2.split(lab)
-    
-    clahe = cv2.createCLAHE(clipLimit=clip, tileGridSize=grid)
-    l_ch = clahe.apply(l_ch)
-    
-    result = cv2.merge((l_ch, a_ch, b_ch))
-    
-    return cv2.cvtColor(result, cv2.COLOR_LAB2BGR)
-
-
 # ==================================================
 # 4. Gamma Correction and Color Normalization
 # ==================================================
@@ -396,7 +369,7 @@ def augment(img, boxes, rng=None):
 # 6. Full Preprocessing Pipeline
 # ==================================================
 
-def preprocess_image(img, return_stages=False):
+def preprocess_image(img):
     """Runs resizing, blurring, and CLAHE preprocessing.
     
     Args:
@@ -414,15 +387,10 @@ def preprocess_image(img, return_stages=False):
     """
     resized, transform = resize_with_padding(img)
     
-    blurred = apply_gaussian_blur(resized)
-    processed = apply_clahe(blurred)
+    gamma = gamma_correction(resized, gamma=1.2)
+    normalized = normalize_color(gamma)
+    processed = apply_gaussian_blur(normalized)
     
-    if return_stages:
-        stages = {
-            "resized": resized,
-            "blurred": blurred
-        }
-        return processed, transform, stages
     return processed, transform
 
 
@@ -453,6 +421,5 @@ def preprocess_sample(img, boxes=None, train=False, rng=None):
         resized, boxes = augment(resized, boxes, rng)
         
     blurred = apply_gaussian_blur(resized)
-    processed = apply_clahe(blurred)
     
-    return processed, boxes
+    return blurred , boxes
