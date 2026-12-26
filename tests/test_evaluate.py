@@ -28,13 +28,6 @@ class _Echo:
         return np.rint(np.asarray(features)[:, 0]).astype(int)
 
 
-class _Identity:
-    """Stub scaler that leaves features unchanged."""
-
-    def transform(self, features):
-        return np.asarray(features, dtype=float)
-
-
 def _write_dataset(root: Path, *, with_label: bool = True) -> Path:
     image_dir = root / "images" / "test"
     label_dir = root / "labels" / "test"
@@ -70,7 +63,7 @@ def test_evaluate_classification(tmp_path: Path) -> None:
     _write_features_csv(csv_path, [0, 1, 1, 2, 3], [0, 1, 0, 2, 3])
 
     metrics = evaluate.evaluate_classification(
-        _Echo(), _Identity(), "test", features_csv=csv_path
+        _Echo(), "test", features_csv=csv_path
     )
 
     assert metrics["num_samples"] == 5
@@ -81,35 +74,31 @@ def test_evaluate_classification(tmp_path: Path) -> None:
 def test_evaluate_classification_validates_csv(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="build_features"):
         evaluate.evaluate_classification(
-            _Echo(), _Identity(), "test", features_csv=tmp_path / "nope.csv"
+            _Echo(), "test", features_csv=tmp_path / "nope.csv"
         )
 
     bad_csv = tmp_path / "bad.csv"
     pd.DataFrame({"class_id": [0]}).to_csv(bad_csv, index=False)
     with pytest.raises(ValueError, match="missing columns"):
-        evaluate.evaluate_classification(_Echo(), _Identity(), "test", features_csv=bad_csv)
+        evaluate.evaluate_classification(_Echo(), "test", features_csv=bad_csv)
 
     with pytest.raises(ValueError, match="Unknown split"):
-        evaluate.evaluate_classification(_Echo(), _Identity(), "holdout")
+        evaluate.evaluate_classification(_Echo(), "holdout")
 
 
 def test_load_artifacts_round_trip_and_missing(tmp_path: Path) -> None:
     from sklearn.dummy import DummyClassifier
-    from sklearn.preprocessing import StandardScaler
 
     features = np.arange(20, dtype=float).reshape(10, 2)
-    scaler = StandardScaler().fit(features)
     model = DummyClassifier(strategy="most_frequent").fit(features, [0] * 10)
-    joblib.dump(model, tmp_path / "model.joblib")
+    model_path = tmp_path / "model.joblib"
+    joblib.dump(model, model_path)
 
-    with pytest.raises(FileNotFoundError, match="Scaler"):
-        evaluate.load_artifacts(tmp_path / "model.joblib", tmp_path / "scaler.joblib")
+    with pytest.raises(FileNotFoundError, match="Model artifact not found"):
+        evaluate.load_artifacts(tmp_path / "missing.joblib")
 
-    joblib.dump(scaler, tmp_path / "scaler.joblib")
-    loaded_model, loaded_scaler = evaluate.load_artifacts(
-        tmp_path / "model.joblib", tmp_path / "scaler.joblib"
-    )
-    assert loaded_model.predict(loaded_scaler.transform(features)).tolist() == [0] * 10
+    loaded_model = evaluate.load_artifacts(model_path)
+    assert loaded_model.predict(features).tolist() == [0] * 10
 
 
 # ==================================================
@@ -194,11 +183,9 @@ def test_write_metrics_rejects_nan(tmp_path: Path) -> None:
 def test_main_writes_metrics_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     csv_path = tmp_path / "test_features.csv"
     _write_features_csv(csv_path, [0, 1, 2, 3], [0, 1, 2, 3])
-    joblib.dump(_Identity(), tmp_path / "scaler.joblib")
     joblib.dump(_Echo(), tmp_path / "model.joblib")
 
     monkeypatch.setattr(evaluate, "MODEL_PATH", tmp_path / "model.joblib")
-    monkeypatch.setattr(evaluate, "SCALER_PATH", tmp_path / "scaler.joblib")
     monkeypatch.setattr(evaluate, "FEATURE_CSV_BY_SPLIT", {"test": csv_path})
     monkeypatch.setattr(evaluate, "METRICS_JSON", tmp_path / "metrics.json")
 

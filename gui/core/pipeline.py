@@ -59,14 +59,9 @@ class Analysis:
 
 def to_original(box, transform, width: int, height: int) -> list[float]:
     """Invert ``resize_with_padding`` for one xyxy box, clipped to the image."""
-    sx, sy, x_off, y_off = transform
-    x1, y1, x2, y2 = box
-    return [
-        float(np.clip((x1 - x_off) / sx, 0, width)),
-        float(np.clip((y1 - y_off) / sy, 0, height)),
-        float(np.clip((x2 - x_off) / sx, 0, width)),
-        float(np.clip((y2 - y_off) / sy, 0, height)),
-    ]
+    from src.preprocess import inverse_transform_boxes
+
+    return inverse_transform_boxes([box], transform, width, height)[0].tolist()
 
 
 def analyze(data: bytes, filename: str = "image") -> Analysis:

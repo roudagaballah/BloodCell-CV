@@ -26,7 +26,7 @@ def resize_with_padding(
         target = config.target_size
     if pad is None:
         pad = config.pad_mode
-
+    
     check_image(img)
     
     if pad not in ("background", "black"):
@@ -63,7 +63,7 @@ def resize_with_padding(
 def transform_boxes(boxes, transform, target=None, config=cfg.PREPROCESS):
     if target is None:
         target = config.target_size
-
+    
     sx, sy, x_off, y_off = transform
     
     boxes = as_boxes(boxes).copy()
@@ -72,6 +72,16 @@ def transform_boxes(boxes, transform, target=None, config=cfg.PREPROCESS):
     boxes[:, [1, 3]] = boxes[:, [1, 3]] * sy + y_off
     
     return np.clip(boxes, 0, target)
+
+
+def inverse_transform_boxes(boxes, transform, image_width, image_height):
+    sx, sy, x_off, y_off = transform
+    boxes = as_boxes(boxes).copy()
+    
+    boxes[:, [0, 2]] = np.clip((boxes[:, [0, 2]] - x_off) / sx, 0, image_width)
+    boxes[:, [1, 3]] = np.clip((boxes[:, [1, 3]] - y_off) / sy, 0, image_height)
+    
+    return boxes
 
 
 def apply_gaussian_blur(img, kernel=None, config=cfg.PREPROCESS):
@@ -127,14 +137,10 @@ def normalize_color(
     return np.rint(normalized).astype(np.uint8)
 
 
-gamma_correction = apply_gamma_correction
-color_normalization = normalize_color
-
-
 def preprocess_image(img, config=cfg.PREPROCESS):
     resized, transform = resize_with_padding(img)
     
-    gamma = gamma_correction(resized, gamma=config.gamma)
+    gamma = apply_gamma_correction(resized, gamma=config.gamma)
     normalized = normalize_color(gamma)
     processed = apply_gaussian_blur(normalized, config=config)
     

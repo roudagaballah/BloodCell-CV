@@ -3,17 +3,33 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping
 from numbers import Real
+from pathlib import Path
 from typing import Any
 
+import joblib
 import numpy as np
+import pandas as pd
 
 import config.params as cfg
+import config.paths as paths
 from config.params import (
     BACKGROUND_CLASS_NAME,
     CLASS_NAMES,
     MODEL_CLASS_ID_TO_NAME,
     MODEL_CLASS_IDS,
 )
+from src.candidate_detection import detect_candidates
+from src.features_extraction import extract_candidate_features, feature_columns
+from src.preprocess import inverse_transform_boxes, preprocess_image
+
+
+def load_artifacts(model_path: Path | str | None = None) -> Any:
+    path = Path(model_path) if model_path is not None else paths.MODEL_PATH
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Model artifact not found: {path}. Run scripts/train_model.py first."
+        )
+    return joblib.load(path)
 
 
 def _validate_threshold(name: str, value: float) -> float:
@@ -104,3 +120,78 @@ def postprocess_detections(
             kept.append(candidate)
             
     return [detection for _, detection, _, _, _ in kept]
+
+
+class BloodCellDetector:
+    def __init__(
+        self,
+        model_path: Path | str | None = None,
+        confidence_threshold: float = 0.0,
+        iou_threshold: float = cfg.CANDIDATE_DETECTION.nms_iou_threshold,
+    ) -> None:
+        self.model = load_artifacts(model_path)
+        self.confidence_threshold = _validate_threshold(
+            "confidence_threshold", confidence_threshold
+        )
+        self.iou_threshold = _validate_threshold("iou_threshold", iou_threshold)
+
+    def detect(self, image: np.ndarray) -> list[dict[str, Any]]:
+        processed, transform = preprocess_image(image)
+        detection = detect_candidates(processed)
+
+        rows: list[dict[str, float]] = []
+        boxes: list[list[float]] = []
+        for candidate in detection["candidates"]:
+            x, y, width, height, _ = map(int, candidate)
+            features = extract_candidate_features(
+                processed,
+                detection["inverted_binary"],
+                x,
+                y,
+                width,
+                height,
+            )
+            if features is None:
+                continue
+            rows.append({
+                name: float(value) if np.isfinite(value) else 0.0
+                for name, value in features.items()
+            })
+            boxes.append([float(x), float(y), float(x + width), float(y + height)])
+
+        if not rows:
+            return []
+
+        features_frame = pd.DataFrame(rows, columns=feature_columns())
+        probabilities = self.model.predict_proba(features_frame)
+        class_ids = np.asarray(self.model.classes_)[np.argmax(probabilities, axis=1)]
+        confidences = np.max(probabilities, axis=1)
+
+        raw = [
+            {
+                "class_id": int(class_id),
+                "confidence": float(confidence),
+                "box": box,
+            }
+            for class_id, confidence, box in zip(class_ids, confidences, boxes)
+        ]
+        kept = postprocess_detections(
+            raw,
+            confidence_threshold=self.confidence_threshold,
+            iou_threshold=self.iou_threshold,
+        )
+
+        height, width = image.shape[:2]
+        detections = []
+        for detection_item in kept:
+            box = inverse_transform_boxes(
+                [detection_item["box"]], transform, width, height
+            )[0]
+            if box[2] - box[0] < 1 or box[3] - box[1] < 1:
+                continue
+            detections.append({
+                **detection_item,
+                "class_name": MODEL_CLASS_ID_TO_NAME[detection_item["class_id"]],
+                "box": box.tolist(),
+            })
+        return detections

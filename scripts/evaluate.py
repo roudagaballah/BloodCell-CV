@@ -7,7 +7,6 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-import joblib
 import numpy as np
 import pandas as pd
 
@@ -22,10 +21,10 @@ from config.paths import (
     METRICS_JSON,
     MODEL_PATH,
     RAW_DATA_DIR,
-    SCALER_PATH,
     SPLITS,
 )
 from src.data import label_path_for, list_images, load_yolo_labels, read_image, yolo_to_xyxy
+from src.detector import load_artifacts
 from src.evaluation import DETECTION_IOU, classification_metrics, detection_metrics
 from src.features_extraction import feature_columns
 from src.preprocess import preprocess_image, transform_boxes
@@ -33,23 +32,8 @@ from src.preprocess import preprocess_image, transform_boxes
 DetectFn = Callable[[np.ndarray], Iterable[Mapping[str, Any]]]
 
 
-def load_artifacts(
-    model_path: Path | str | None = None,
-    scaler_path: Path | str | None = None,
-) -> tuple[Any, Any]:
-    model_path = Path(model_path or MODEL_PATH)
-    scaler_path = Path(scaler_path or SCALER_PATH)
-    for kind, path in (("Model", model_path), ("Scaler", scaler_path)):
-        if not path.exists():
-            raise FileNotFoundError(
-                f"{kind} artifact not found: {path}. Run scripts/train_model.py first."
-            )
-    return joblib.load(model_path), joblib.load(scaler_path)
-
-
 def evaluate_classification(
     model: Any,
-    scaler: Any,
     split: str = "test",
     features_csv: Path | str | None = None,
 ) -> dict[str, Any]:
@@ -70,9 +54,7 @@ def evaluate_classification(
         raise ValueError(f"{csv_path.name} has no rows.")
     
     features = dataframe[columns]
-    if not hasattr(scaler, "feature_names_in_"):
-        features = features.to_numpy()
-    predictions = model.predict(scaler.transform(features))
+    predictions = model.predict(features)
     
     return classification_metrics(
         dataframe["class_id"].astype(int).to_numpy(),
@@ -172,7 +154,7 @@ def _print_summary(metrics: dict[str, Any]) -> None:
 
 
 def main(argv: list[str] | None = None) -> dict[str, Any]:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description="Evaluate the blood-cell classifier.")
     parser.add_argument("--split", choices=SPLITS, default="test")
     parser.add_argument("--detection", action="store_true", help="also compute IoU/AP/mAP")
     parser.add_argument("--iou-threshold", type=float, default=DETECTION_IOU)
@@ -180,10 +162,10 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
 
-    model, scaler = load_artifacts()
+    model = load_artifacts(MODEL_PATH)
     metrics: dict[str, Any] = {
         "split": args.split,
-        "classification": evaluate_classification(model, scaler, args.split),
+        "classification": evaluate_classification(model, args.split),
         "detection": None,
     }
     if args.detection:

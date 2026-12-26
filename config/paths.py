@@ -26,4 +26,3 @@ FEATURE_CSV_BY_SPLIT = {
 
 MODEL_DIR = BASE_DIR / "models"
 MODEL_PATH = MODEL_DIR / "model.joblib"
-SCALER_PATH = MODEL_DIR / "scaler.joblib"

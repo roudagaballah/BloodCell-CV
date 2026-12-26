@@ -48,16 +48,14 @@ A candidate is labeled with the class of the ground-truth box with which it has 
 train_features.csv + val_features.csv
              |
              v
-   feature cleaning + scaling
+   feature columns in canonical order
              |
              v
- classifier training / validation tuning
+ classifier training
              |
              v
- models/model.joblib + models/scaler.joblib
+ models/model.joblib
 ```
-
-The scaler is persisted so inference applies exactly the same feature transform as training.
 
 ## Inference flow
 
@@ -74,7 +72,7 @@ The scaler is persisted so inference applies exactly the same feature transform 
  feature extraction
              |
              v
- scaler + classifier
+ classifier
              |
              v
  class / confidence filtering
@@ -88,7 +86,7 @@ The classifier may predict `Background`; those candidates are dropped before dis
 ## Evaluation flow
 
 ```text
-test_features.csv + models/model.joblib + models/scaler.joblib
+test_features.csv + models/model.joblib
              |
              v
  predictions
@@ -116,7 +114,7 @@ The test split is used once for the final report and never for hyperparameter tu
 | `src/evaluation.py` | IoU matching, classification metrics, AP/mAP |
 | `src/visualization.py` | Shared drawing and summary helpers |
 | `scripts/build_features.py` | Build the three feature CSVs |
-| `scripts/train_model.py` | Train and persist model + scaler |
+| `scripts/train_model.py` | Train and persist one model |
 | `scripts/evaluate.py` | Evaluate on the test split and save metrics |
 | `scripts/predict.py` | Single-image CLI |
 | `app/main.py` | Streamlit entry point |
@@ -131,6 +129,6 @@ All files in `src/` and `scripts/` are currently empty. Implementation ownership
 - Class order in `config/params.py` must match `data/raw/TXL-PBC/classes.txt`.
 - Preprocessing and candidate-detection settings must be identical in feature building and inference.
 - Ground-truth boxes must be resized with the image; never resize only one of them.
-- The scaler used at training time must be the scaler used at inference time.
+- Feature columns must follow `feature_columns()` order in training and inference.
 - Generated CSVs, metrics, and joblib artifacts are not committed.
 - Keep UI code in `app/` and drawing helpers in `src/visualization.py`; keep pipeline logic out of the UI.

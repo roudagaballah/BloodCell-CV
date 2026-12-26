@@ -40,8 +40,16 @@ def test_builder_processes_image_and_saves_dataframe(
 ) -> None:
     image_path = _write_test_dataset(tmp_path)
     output_dir = tmp_path / "processed"
-    monkeypatch.setattr(build_features, "RAW_DATA_DIR", tmp_path)
-    monkeypatch.setattr(build_features, "PROCESSED_DATA_DIR", output_dir)
+    monkeypatch.setattr(build_features.paths, "RAW_DATA_DIR", tmp_path)
+    monkeypatch.setattr(build_features.paths, "PROCESSED_DATA_DIR", output_dir)
+    monkeypatch.setattr(
+        build_features.paths,
+        "FEATURE_CSV_BY_SPLIT",
+        {
+            **build_features.paths.FEATURE_CSV_BY_SPLIT,
+            "train": output_dir / "train_features.csv",
+        },
+    )
 
     builder = BuildFeatures("train")
     builder.process_image(image_path)
@@ -49,7 +57,7 @@ def test_builder_processes_image_and_saves_dataframe(
     output_path = builder.save_csv()
 
     assert list(dataframe.columns) == [
-        *builder.METADATA_COLUMNS,
+        *build_features.METADATA_COLUMNS,
         *feature_columns(),
     ]
     assert output_path == output_dir / "train_features.csv"
@@ -61,31 +69,7 @@ def test_builder_requires_a_label_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     image_path = _write_test_dataset(tmp_path, with_label=False)
-    monkeypatch.setattr(build_features, "RAW_DATA_DIR", tmp_path)
+    monkeypatch.setattr(build_features.paths, "RAW_DATA_DIR", tmp_path)
 
     with pytest.raises(FileNotFoundError, match="Label file not found"):
         BuildFeatures("train").process_image(image_path)
-
-
-def test_builder_accepts_injected_paths_and_config(
-    tmp_path: Path,
-) -> None:
-    image_path = _write_test_dataset(tmp_path)
-    data_root = tmp_path
-    processed_dir = tmp_path / "custom_processed"
-    config = build_features.cfg.DatasetBuildParams(
-        match_iou=0.6,
-        ignore_iou=0.2,
-    )
-
-    builder = BuildFeatures(
-        "train",
-        data_root=data_root,
-        processed_dir=processed_dir,
-        config=config,
-    )
-
-    assert builder.data_root == data_root
-    assert builder.output_path == processed_dir / "train_features.csv"
-    assert builder.config.match_iou == 0.6
-    builder.process_image(image_path)

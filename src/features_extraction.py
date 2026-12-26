@@ -21,7 +21,7 @@ def extract_geometrical_features(contour):
             "Solidity": 0.0,
             "Extent": 0.0,
         }
-
+        
     area = float(cv2.contourArea(contour))
     perimeter = cv2.arcLength(contour, True)
     
@@ -36,12 +36,12 @@ def extract_geometrical_features(contour):
         aspect_ratio = width / height
     else:
         aspect_ratio = 0
-
+    
     hull_area = float(cv2.contourArea(cv2.convexHull(contour)))
     solidity = area / hull_area if hull_area > 0.0 else 0.0
     bounding_box_area = width * height
     extent = area / bounding_box_area if bounding_box_area > 0 else 0.0
-        
+    
     return {
         "Area": area,
         "Perimeter": perimeter,
@@ -57,7 +57,7 @@ def extract_largest_contour(mask, min_area=0.0):
         raise TypeError("Mask must be a NumPy array.")
     if mask.ndim != 2:
         raise ValueError("Mask must be a two-dimensional NumPy array.")
-
+    
     contours, _ = cv2.findContours(
         mask.copy(),
         cv2.RETR_EXTERNAL,
@@ -65,7 +65,7 @@ def extract_largest_contour(mask, min_area=0.0):
     )
     if not contours:
         return None
-
+    
     valid_contours = [
         contour
         for contour in contours
@@ -73,7 +73,7 @@ def extract_largest_contour(mask, min_area=0.0):
     ]
     if not valid_contours:
         return None
-
+    
     return max(valid_contours, key=cv2.contourArea)
 
 
@@ -82,7 +82,7 @@ def extract_glcm_features(cell_image, config=cfg.FEATURE_EXTRACTION):
         gray = cv2.cvtColor(cell_image, cv2.COLOR_BGR2GRAY)
     else:
         gray = cell_image.copy()
-        
+    
     gray = np.clip(gray, 0, 255).astype(np.uint8)
     
     glcm = graycomatrix(
@@ -119,7 +119,7 @@ def extract_lbp_features(
         radius = config.lbp_radius
     if n_points is None:
         n_points = config.lbp_points
-
+    
     if len(cell_image.shape) == 3:
         gray = cv2.cvtColor(cell_image, cv2.COLOR_BGR2GRAY)
     else:
@@ -159,7 +159,7 @@ def extract_color_features(cell_image):
             cell_image,
             cv2.COLOR_GRAY2BGR
         )
-        
+    
     blue, green, red = cv2.split(cell_image)
     
     return {
@@ -172,6 +172,30 @@ def extract_color_features(cell_image):
         "Blue_Mean": np.mean(blue),
         "Blue_Std": np.std(blue)
     }
+
+
+def extract_candidate_features(
+    processed,
+    mask,
+    x,
+    y,
+    width,
+    height,
+    config=cfg.FEATURE_EXTRACTION,
+):
+    crop = processed[y:y + height, x:x + width]
+    mask_crop = mask[y:y + height, x:x + width]
+    contour = extract_largest_contour(mask_crop)
+    if contour is None:
+        return None
+
+    features = extract_geometrical_features(contour)
+    features.update(extract_glcm_features(crop))
+    features.update(
+        extract_lbp_features(crop, radius=config.lbp_radius)
+    )
+    features.update(extract_color_features(crop))
+    return features
 
 
 def feature_columns(config=cfg.FEATURE_EXTRACTION):

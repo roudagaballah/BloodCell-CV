@@ -4,7 +4,7 @@ Run from the project root (dataset at data/raw/TXL-PBC/):
 
     python gui/export_model.py                      # uses existing feature CSVs if present
     python gui/export_model.py --rebuild            # rebuild feature CSVs first
-    python gui/export_model.py --project-artifacts  # also write models/model.joblib + scaler.joblib
+    python gui/export_model.py --project-artifacts  # also write models/model.joblib
 """
 
 from __future__ import annotations
@@ -81,14 +81,11 @@ def main() -> None:
 
     if args.project_artifacts:
         import joblib
-        from config.paths import MODEL_PATH, SCALER_PATH
-        from sklearn.preprocessing import FunctionTransformer
+        from config.paths import MODEL_PATH
 
         MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(model, MODEL_PATH)
-        # Notebook 05 applies no scaling; this is an identity transform for scripts/evaluate.py.
-        joblib.dump(FunctionTransformer().fit(np.zeros((1, len(columns)))), SCALER_PATH)
-        print(f"Saved {MODEL_PATH} and {SCALER_PATH}")
+        print(f"Saved {MODEL_PATH}")
 
     if not args.skip_detection and IMAGES_DIR.is_dir():
         print("Scoring the whole pipeline against every ground-truth box of the test split...")

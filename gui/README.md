@@ -42,8 +42,7 @@ To rebuild it (only if you change preprocessing, detection or features), put the
 
     python gui\export_model.py --rebuild
 
-Add `--project-artifacts` to also write `models\model.joblib` and `models\scaler.joblib`, which
-`scripts\evaluate.py` expects. The scaler is an identity transform because the notebook does not scale.
+Add `--project-artifacts` to also write `models\model.joblib`, which `scripts\evaluate.py` expects.
 
 ## Tests
 

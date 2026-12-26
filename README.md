@@ -111,10 +111,8 @@ A candidate that does not match any ground-truth box above the IoU threshold is 
 
 ### 5. Model training
 
-1. Load `train_features.csv` and `val_features.csv`.
-2. Clean and scale the features with a persisted scaler.
-3. Train a classifier such as Random Forest, SVM, or a neural network.
-4. Tune on the validation split and test once on `test_features.csv`.
+1. Load `train_features.csv` and train a classifier such as Random Forest or XGBoost.
+2. Evaluate on the validation split and test once on `test_features.csv` with `scripts/evaluate.py`.
 
 ### 6. Evaluation
 
@@ -149,7 +147,7 @@ BloodCell-CV/
 │   └── processed/
 │       └── .gitkeep              # feature CSVs + metrics.json are generated
 ├── models/
-│   └── .gitkeep                  # model.joblib + scaler.joblib are generated
+│   └── .gitkeep                  # model.joblib is generated
 ├── config/
 │   ├── __init__.py
 │   ├── paths.py                  # filesystem paths only
@@ -165,7 +163,7 @@ BloodCell-CV/
 │   └── visualization.py          # shared drawing and summary helpers
 ├── scripts/
 │   ├── build_features.py         # raw data -> candidate feature CSVs
-│   ├── train_model.py            # features -> model.joblib + scaler.joblib
+│   ├── train_model.py            # features -> model.joblib
 │   ├── evaluate.py               # test features -> metrics.json
 │   └── predict.py                # single-image inference CLI
 ├── app/
@@ -189,7 +187,7 @@ BloodCell-CV/
 └── README.md
 ```
 
-`data/processed/*.csv`, `data/processed/metrics.json`, `models/model.joblib`, and `models/scaler.joblib` are generated artifacts. They are created by the scripts and are ignored by Git. Do not add placeholder artifact files.
+`data/processed/*.csv`, `data/processed/metrics.json`, and `models/model.joblib` are generated artifacts. They are created by the scripts and are ignored by Git. Do not add placeholder artifact files.
 
 `src/visualization.py`, `scripts/predict.py`, and the `tests/` tree are retained because they are needed by the UI, the CLI, and quality checks respectively.
 
@@ -230,7 +228,6 @@ Expected generated outputs:
 | `data/processed/val_features.csv` | `scripts/build_features.py` |
 | `data/processed/test_features.csv` | `scripts/build_features.py` |
 | `models/model.joblib` | `scripts/train_model.py` |
-| `models/scaler.joblib` | `scripts/train_model.py` |
 | `data/processed/metrics.json` | `scripts/evaluate.py` |
 
 ## Notebooks

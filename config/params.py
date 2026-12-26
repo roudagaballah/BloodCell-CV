@@ -97,7 +97,19 @@ class DatasetBuildParams:
     })
 
 
+@dataclass(frozen=True)
+class ModelTrainingParams:
+    random_seed: int = 42
+    xgb_n_estimators: int = 200
+    xgb_learning_rate: float = 0.1
+    xgb_max_depth: int = 6
+    rf_n_estimators: int = 200
+    rf_n_jobs: int = -1
+    balance_classes: bool = True
+
+
 PREPROCESS = PreprocessParams()
 CANDIDATE_DETECTION = CandidateDetectionParams()
 FEATURE_EXTRACTION = FeatureExtractionParams()
 DATASET_BUILD = DatasetBuildParams()
+MODEL_TRAINING = ModelTrainingParams()
