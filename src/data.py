@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 from pathlib import Path
 
+import config.params as cfg
 from config.paths import (
     RAW_DATA_DIR,
     SPLITS
@@ -17,7 +18,12 @@ def list_images(split: str, data_dir=RAW_DATA_DIR) -> list[Path]:
     if not folder.exists():
         raise FileNotFoundError(f"Folder not found: {folder}")
     
-    return sorted(folder.iterdir())
+    return sorted(
+        path
+        for path in folder.iterdir()
+        if path.is_file()
+        and path.suffix.lower() in cfg.DATASET_BUILD.supported_extensions
+    )
 
 
 def label_path_for(img_path: Path, data_dir=RAW_DATA_DIR) -> Path:

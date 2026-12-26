@@ -290,8 +290,8 @@ class _Report:
         self.text(M, y, "Limitations", 14, BURGUNDY, "Serif")
         y -= 8
         for item in (
-            "Detection misses cells, particularly white cells and platelets, and can split or merge touching cells. "
-            "Counts and percentages are therefore incomplete and can be biased.",
+            "Detection misses many cells, particularly red cells and platelets, and can merge touching cells into "
+            "one candidate. Counts and percentages are therefore incomplete and can be biased.",
             "The model was trained on stained microscope images from the TXL-PBC collection. Behaviour on other "
             "microscopes, stains, magnifications or non-smear images is unknown.",
             "White-cell subtypes are not distinguished, and abnormal cells are not identified.",

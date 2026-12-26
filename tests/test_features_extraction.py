@@ -1,4 +1,4 @@
-"""Tests for geometric, texture, color, and HOG feature extraction."""
+"""Tests for geometric, texture, and color feature extraction."""
 
 from __future__ import annotations
 
@@ -56,8 +56,4 @@ def test_extract_texture_features() -> None:
 
 
 def test_extract_color_features() -> None:
-    pass
-
-
-def test_extract_hog_features() -> None:
     pass

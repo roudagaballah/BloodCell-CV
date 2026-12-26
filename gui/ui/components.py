@@ -15,7 +15,7 @@ DISCLAIMER = (
     "software found in one image. They are not a complete blood count (CBC) or a differential count."
 )
 RECALL_NOTE = (
-    "Some cells are missed, especially white cells and platelets. Check the annotated image before "
+    "Some cells are missed, especially red cells and platelets. Check the annotated image before "
     "reading anything into the counts."
 )
 

@@ -180,6 +180,31 @@ def test_write_metrics_rejects_nan(tmp_path: Path) -> None:
         evaluate.write_metrics({"mAP": float("nan")}, tmp_path / "bad.json")
 
 
+def test_main_with_detection_uses_detector(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    csv_path = tmp_path / "test_features.csv"
+    _write_features_csv(csv_path, [0, 1, 2, 3], [0, 1, 2, 3])
+    joblib.dump(_Echo(), tmp_path / "model.joblib")
+    _write_dataset(tmp_path)
+
+    monkeypatch.setattr(evaluate, "MODEL_PATH", tmp_path / "model.joblib")
+    monkeypatch.setattr(evaluate, "FEATURE_CSV_BY_SPLIT", {"test": csv_path})
+    monkeypatch.setattr(evaluate, "METRICS_JSON", tmp_path / "metrics.json")
+    monkeypatch.setattr(evaluate, "RAW_DATA_DIR", tmp_path)
+    monkeypatch.setattr(
+        evaluate,
+        "_load_detect_fn",
+        lambda: _perfect_detector([(0, WBC_BOX), (1, RBC_BOX)]),
+    )
+
+    metrics = evaluate.main(["--detection"])
+
+    assert metrics["detection"]["mAP"] == pytest.approx(1.0)
+    assert metrics["detection"]["num_images"] == 1
+
+
 def test_main_writes_metrics_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     csv_path = tmp_path / "test_features.csv"
     _write_features_csv(csv_path, [0, 1, 2, 3], [0, 1, 2, 3])

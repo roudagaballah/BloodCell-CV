@@ -14,7 +14,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import config.params as cfg
 from config.params import CLASS_NAMES
 from config.paths import (
     FEATURE_CSV_BY_SPLIT,
@@ -80,12 +79,6 @@ def evaluate_detection(
     num_images = 0
     
     for image_path in list_images(split, data_root):
-        if (
-            not image_path.is_file()
-            or image_path.suffix.lower()
-            not in cfg.DATASET_BUILD.supported_extensions
-        ):
-            continue
         label_path = label_path_for(image_path, data_root)
         if not label_path.exists():
             raise FileNotFoundError(f"Label file not found: {label_path}")
@@ -118,8 +111,7 @@ def _load_detect_fn() -> DetectFn:
         from src.detector import BloodCellDetector
     except ImportError as exc:
         raise SystemExit(
-            "--detection needs BloodCellDetector in src/detector.py, "
-            "which is not implemented yet."
+            f"--detection needs BloodCellDetector in src/detector.py: {exc}"
         ) from exc
     return BloodCellDetector().detect
 

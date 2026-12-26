@@ -1,14 +1,11 @@
-
 import cv2
 import numpy as np
 import pytest
 
 from src.candidate_detection import (
-    detect_candidates,
-    apply_nms,
     components_with_stats,
-    segment_hsv,
-    segment_lab
+    detect_candidates,
+    fill_holes,
 )
 
 
@@ -112,70 +109,6 @@ def test_blank_image():
     assert result["candidates"] == []
 
 
-def test_nms_removes_overlapping_candidates():
-    candidates = [
-        (10, 10, 40, 40, 1600),
-        (12, 12, 38, 38, 1444),
-        (100, 100, 30, 30, 900)
-    ]
-
-    result = apply_nms(candidates, iou_threshold=0.3)
-
-    assert len(result) == 2
-    assert candidates[0] in result
-    assert candidates[2] in result
-
-
-def test_nms_keeps_non_overlapping_candidates():
-    candidates = [
-        (10, 10, 20, 20, 400),
-        (100, 100, 20, 20, 400)
-    ]
-
-    result = apply_nms(candidates, iou_threshold=0.3)
-
-    assert len(result) == 2
-
-
-def test_nms_empty_candidates():
-    assert apply_nms([]) == []
-
-
-def test_nms_keeps_highest_score():
-    candidates = [
-        (10, 10, 40, 40, 1600),
-        (12, 12, 38, 38, 900)
-    ]
-
-    result = apply_nms(candidates, iou_threshold=0.3)
-
-    assert result == [candidates[0]]
-
-
-def test_segment_hsv_returns_binary_mask():
-    image = np.full((64, 64, 3), 255, dtype=np.uint8)
-    cv2.circle(image, (32, 32), 12, (20, 20, 220), -1)
-
-    combined_mask, pink_mask, purple_mask = segment_hsv(image)
-
-    assert combined_mask.shape == (64, 64)
-    assert combined_mask.dtype == np.uint8
-    assert cv2.countNonZero(combined_mask) > 0
-    assert pink_mask.shape == (64, 64)
-    assert purple_mask.shape == (64, 64)
-
-
-def test_segment_lab_returns_binary_mask():
-    image = np.full((64, 64, 3), 255, dtype=np.uint8)
-    cv2.circle(image, (32, 32), 12, (200, 40, 120), -1)
-
-    result = segment_lab(image)
-
-    assert result.shape == (64, 64)
-    assert result.dtype == np.uint8
-    assert cv2.countNonZero(result) > 0
-
-
 def test_components_with_stats_extracts_candidates():
     mask = np.zeros((64, 64), dtype=np.uint8)
     cv2.circle(mask, (32, 32), 10, 255, -1)
@@ -197,3 +130,13 @@ def test_components_with_stats_filters_small_components():
 
     assert len(candidates) == 1
     assert candidates[0][4] >= 10
+
+
+def test_fill_holes_fills_interior():
+    mask = np.zeros((32, 32), dtype=np.uint8)
+    cv2.rectangle(mask, (8, 8), (24, 24), 255, -1)
+    cv2.circle(mask, (16, 16), 4, 0, -1)
+
+    filled = fill_holes(mask)
+
+    assert filled[16, 16] == 255

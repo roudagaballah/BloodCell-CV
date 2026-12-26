@@ -1,4 +1,4 @@
-"""BloodCell-CV GUI entry point:  streamlit run main.py  (from the gui folder)."""
+"""BloodCell-CV GUI entry point:  streamlit run main.py  (from the project root)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "gui"))
 
 from core.bootstrap import ProjectNotFoundError, project_root  # noqa: E402
 from ui.theme import apply_theme, footer, navigation  # noqa: E402

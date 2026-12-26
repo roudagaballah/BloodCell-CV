@@ -13,7 +13,6 @@ from streamlit.testing.v1 import AppTest
 GUI = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GUI))
 
-from core import features  # noqa: E402
 from core.bootstrap import project_root  # noqa: E402
 from core.imaging import InvalidImageError, decode_image  # noqa: E402
 from core.model import load_model  # noqa: E402
@@ -59,6 +58,8 @@ def test_blank_image_gives_empty_but_valid_result_and_report():
 
 def test_pipeline_counts_are_consistent():
     result = analyze(_png(_synthetic()), "synthetic.png")
+    assert result.processed.shape == (256, 256, 3)
+    assert result.mask.shape == (256, 256)
     assert sum(result.counts.values()) == len(result.detections)
     assert result.candidate_count == len(result.detections) + result.background_count + result.duplicate_count
     for det in result.detections:
@@ -75,26 +76,19 @@ def test_report_escapes_markup_and_paginates():
     assert pdf.count(b"/Type /Page\n") == 8  # 5 fixed pages + 3 table pages
 
 
-def test_features_match_the_training_tables():
-    """GUI features must equal what scripts/build_features.py wrote for training."""
-    pd = pytest.importorskip("pandas")
-    table = ROOT / "data" / "processed" / "test_features.csv"
-    if not table.is_file():
-        pytest.skip("test_features.csv not available")
+def test_load_model_uses_training_artifact():
+    from config import paths
+    from config.params import MODEL_CLASS_NAMES
     from src.features_extraction import feature_columns
 
-    frame = pd.read_csv(table)
-    for image_id in frame["image_id"].unique()[:5]:
-        path = ROOT / "data" / "raw" / "TXL-PBC" / "images" / "test" / image_id
-        if not path.is_file():
-            pytest.skip("dataset not available")
-        rows = features.extract_rows(cv2.imread(str(path)))[0].set_index(["candidate_x", "candidate_y", "candidate_width", "candidate_height"])
-        expected = frame[frame.image_id == image_id].set_index(["candidate_x", "candidate_y", "candidate_width", "candidate_height"])
-        np.testing.assert_allclose(rows.loc[expected.index, feature_columns()], expected[feature_columns()], rtol=1e-6, atol=1e-9)
+    _, meta = load_model()
+    assert meta["model_path"] == str(paths.MODEL_PATH)
+    assert meta["feature_columns"] == feature_columns()
+    assert meta["class_names"] == list(MODEL_CLASS_NAMES)
 
 
 def test_every_page_renders():
-    app = AppTest.from_file(str(GUI / "main.py"), default_timeout=60).run()
+    app = AppTest.from_file(str(ROOT / "main.py"), default_timeout=60).run()
     assert not app.exception
     for view in ("how", "analysis", "results", "reports", "about"):
         script = f"""

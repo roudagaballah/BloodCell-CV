@@ -28,7 +28,7 @@ def render(pages) -> None:
     with tech:
         cards([
             ("Image processing", "Python, OpenCV, scikit-image, NumPy"),
-            ("Machine learning", "XGBoost, scikit-learn, pandas"),
+            ("Machine learning", "XGBoost or Random Forest, scikit-learn, pandas"),
             ("Interface and reports", "Streamlit, Altair, ReportLab"),
         ])
     notice(DISCLAIMER + " The software does not diagnose disease and provides no medical reference ranges.", warn=True)
@@ -50,6 +50,6 @@ def performance() -> None:
          "Recall": f"{v['recall']:.1%}", "Precision": f"{v['precision']:.1%}"}
         for name, v in detection["per_class"].items()]), hide_index=True, width="stretch")
     accuracy = meta["candidate_metrics"]["test"]["accuracy"]
-    notice(f"The classifier alone is {accuracy:.1%} accurate on candidate regions, but most of those are "
-           "background and cells that detection never proposes are not counted. The table above is the "
+    notice(f"The classifier alone is {accuracy:.1%} accurate on candidate regions, but those regions include "
+           "background patches and cells that detection never proposes are not counted. The table above is the "
            "honest measure of how many cells the system finds.", warn=True)

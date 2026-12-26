@@ -1,123 +1,119 @@
-BlooCell-CV/
+BloodCell-CV/
 ├── data/
 │   ├── raw/TXL-PBC/
 │   │   ├── images/{train,val,test}/
-│   │   └── labels/{train,val,test}/
-│   └── processed/
+│   │   ├── labels/{train,val,test}/
+│   │   ├── classes.txt
+│   │   ├── metadata_file.xlsx
+│   │   ├── BCCD_selection.xlsx
+│   │   └── manual_annotation_protocol.pdf
+│   └── processed/                  # generated (gitignored)
 │       ├── train_features.csv
-│       ├── test_features.csv
 │       ├── val_features.csv
-│       └── metrics.json
+│       ├── test_features.csv
+│       └── metrics.json            # metrics_{split}.json for non-test splits
 ├── models/
-│   ├── model.joblib
-│   └── scaler.joblib
+│   └── model.joblib                # generated (gitignored)
 ├── config/
-│   ├── paths.py                   # filesystem paths used across the project
-│   └── params.py                  # model, preprocessing, threshold, and evaluation parameters
+│   ├── paths.py                    # filesystem paths used across the project
+│   └── params.py                   # classes, model, preprocessing, threshold, and evaluation parameters
 ├── src/
-│   ├── data.py                   # load data from images + labels
-│   ├── preprocess.py             # image resize + noise reduction + CLAHE (for contrast) + augmentation
-│   ├── candidate_detection.py    # segmentation + morphological operations + contour detection
-│   ├── features_extraction.py    # Geometrical Features + Texture Features + Color Features + HOG Features
-│   ├── detector.py               # end-to-end: image → detections
-│   ├── visualization.py          # visualize detections + bounding boxes + labels
-│   └── evaluation.py             # Classification Metrics, Detection Metrics: IoU, mAP
+│   ├── data.py                     # load images + parse YOLO labels + convert boxes
+│   ├── preprocess.py               # resize with padding + gamma + color normalization + Gaussian blur
+│   ├── candidate_detection.py      # adaptive threshold + morphology + hole filling + connected components
+│   ├── features_extraction.py      # geometry + GLCM + LBP + color features (27 total)
+│   ├── detector.py                 # shared image -> detections pipeline + post-processing
+│   ├── visualization.py            # draw detections + bounding boxes + labels
+│   └── evaluation.py               # classification metrics + IoU/AP/mAP detection metrics
 ├── scripts/
-│   ├── build_features.py         # build train_features.csv from raw images + labels
-│   ├── train_model.py            # train on train_features.csv + save model.joblib + save scaler.joblib
-│   ├── predict.py                # classify on single image
-│   └── evaluate.py               # evaluate model on test_features.csv + save metrics.json
-├── app/
-│   ├── dashboard.py              # Streamlit dashboard
-│   ├── predict.py                # predict on single image from dashboard
-│   ├── main.py                   # main entry point for the app
-│   └── styles.css                # custom styles for the dashboard
-├── notebooks/                    # EDA + thresholds
-├── docs/
+│   ├── build_features.py           # build train/val/test feature CSVs from raw images + labels
+│   ├── train_model.py              # train xgboost or random_forest on train_features.csv -> models/model.joblib
+│   ├── predict.py                  # classify cells in a single image (CLI)
+│   └── evaluate.py                 # classification + optional --detection metrics -> metrics JSON
+├── gui/
+│   ├── core/                       # bootstrap, model loading, pipeline adapter, imaging, palette
+│   ├── views/                      # Home, How it works, Image Analysis, Results, Reports, About
+│   ├── ui/                         # shared components and theme
+│   ├── reporting/                  # PDF report
+│   └── tests/                      # GUI tests
+├── .streamlit/
+│   └── config.toml                 # Streamlit theme and server config
+├── main.py                         # Streamlit entry point
+├── notebooks/                      # exploratory notebooks (not pipeline source of truth)
+├── docs/                           # ARCHITECTURE, DATA_CARD, FEATURE_SCHEMA, PLAN, RESULTS
 ├── requirements.txt
 └── README.md
 
-# Preprocessing Steps:
-1. Resize images to a standard size (e.g., 256x256 pixels).
-2. Apply noise reduction techniques (e.g., Gaussian blur).
-3. Use CLAHE (Contrast Limited Adaptive Histogram Equalization) for contrast enhancement.
-4. Perform data augmentation (e.g., rotations, flips, brightness adjustments) to increase dataset diversity.
+# Preprocessing Steps (src/preprocess.py):
+1. Resize preserving aspect ratio to fit 256x256, then center on a 256x256 canvas.
+2. Pad with the 90th-percentile color per channel by default (pad="background"); "black" padding is optional.
+3. Apply gamma correction (default gamma=1.2).
+4. Normalize each BGR channel to target mean 127.5 and standard deviation 64.0.
+5. Apply Gaussian blur (default 3x3 kernel).
+CLAHE and data augmentation are not used in the active pipeline.
 
-# Candidate Detection Steps:
-1. Apply segmentation techniques (e.g., color thresholding, HSV segmentation, otsu, adaptive thresholding) to identify potential cell regions.
-2. Use morphological operations (e.g., Opening, Closing) to refine the detected regions
-3. Detect contours of the segmented regions to identify individual cells (e.g., using cv2.findContours, cv2.contourArea, cv2.connectedComponents, cv2.connectedComponentsWithStats, cv2.watershed).
+# Candidate Detection Steps (src/candidate_detection.py):
+1. Convert the preprocessed image to grayscale and apply Gaussian adaptive thresholding
+   (block size 61, C=6), then invert the mask.
+2. Apply morphological closing (5x5 ellipse) followed by opening (3x3 ellipse), one iteration each.
+3. Fill holes in the mask.
+4. Extract 8-connected components with cv2.connectedComponentsWithStats and keep components
+   with area >= 80 pixels.
+Candidate boxes are in the 256x256 processed-image coordinate space. Watershed is not used.
 
-# Feature Extraction Steps:
-1. Extract geometrical features (e.g., area, perimeter, circularity, aspect ratio) from the detected cell contours.
-2. Extract texture features (e.g., Haralick features, Local Binary Patterns) from the cell regions.
-3. Extract color features (e.g., mean, standard deviation of RGB channels) from the cell regions.
-4. Extract HOG (Histogram of Oriented Gradients) features from the cell regions to capture shape and edge information.
-e.g. (Circularity, Area, Color mean, Nucleus, HOG, Local Binary Patterns, GLCM, etc.) All features are mentioned in manual_annotation_protocol.pdf.
+# Feature Extraction Steps (src/features_extraction.py):
+1. Geometric (6): Area, Perimeter, Circularity, Aspect_Ratio, Solidity, Extent from the
+   largest external contour in the candidate mask crop.
+2. Texture GLCM (5): GLCM_Contrast, GLCM_Dissimilarity, GLCM_Homogeneity, GLCM_Energy,
+   GLCM_Correlation on the grayscale candidate crop (256 levels, distance 1, 4 angles, averaged).
+3. Texture LBP (10): normalized uniform LBP histogram (P=8, R=1) -> LBP_0 .. LBP_9.
+4. Color (6): Red_Mean, Red_Std, Green_Mean, Green_Std, Blue_Mean, Blue_Std from the BGR crop.
+Total: 27 features, defined in docs/FEATURE_SCHEMA.md. HOG is not in the active feature set.
 
-# IoU (Intersection over Union) Calculation:
-1. For each detected cell, calculate the intersection area with the ground truth cell.
-2. Calculate the union area of the detected cell and the ground truth cell.
-3. Compute the IoU as: IoU = Intersection Area / Union Area.
-4. NMS (Non-Maximum Suppression) can be applied to remove overlapping detections based on IoU thresholds (e.g. cv2.dnn.NMSBoxes).
+# IoU Labeling:
+1. For each candidate, compute IoU against all ground-truth boxes in the preprocessed image space.
+2. Best IoU >= 0.5: assign the class of that ground-truth box (WBC=0, RBC=1, Platelet=2).
+3. Best IoU < 0.3: assign Background (class ID 3).
+4. Best IoU in [0.3, 0.5): ignore the candidate (not written to the feature CSV).
+5. NMS is not applied at candidate detection; post-classification NMS is in src/detector.py.
 
-# Model Training Steps:
-1. Load the extracted features from train_features.csv, val_features.csv.
-2. Clean and preprocess the features (e.g., scaling, normalization).
-3. Train a classification model (e.g., Random Forest, SVM, Neural Network) using the training features.
-4. Validate the model using val_features.csv to tune hyperparameters and prevent overfitting.
-5. Test the model using test_features.csv to evaluate its performance.
+# Model Training Steps (scripts/train_model.py):
+1. Load train_features.csv, using the 27 feature columns from feature_columns() and class_id.
+2. Train xgboost (default) or random_forest with class-balanced sample weights (no scaler).
+3. Save the single model artifact at models/model.joblib.
+4. Evaluate on val_features.csv if needed via scripts/evaluate.py --split val; test only for final evaluation.
 
-# Evaluation Metrics:
+# Post-processing and Inference (src/detector.py):
+1. Preprocess -> detect candidates -> extract features -> predict_proba -> argmax class + confidence.
+2. Drop candidates predicted as Background.
+3. Apply confidence threshold (default 0.0) and class-aware NMS: sort by confidence and suppress
+   same-class boxes with IoU > 0.3.
+4. Inverse-transform boxes back to original image coordinates and drop boxes smaller than 1 px.
+5. BloodCellDetector is shared by scripts/predict.py, scripts/evaluate.py --detection, and the
+   Streamlit GUI; the GUI calls detect_with_details() to expose intermediate stages and counts.
+
+# Evaluation Metrics (scripts/evaluate.py, src/evaluation.py):
 1. Classification Metrics:
    - Accuracy: (TP + TN) / (TP + TN + FP + FN)
    - Precision: TP / (TP + FP)
    - Recall: TP / (TP + FN)
    - F1 Score: 2 * (Precision * Recall) / (Precision + Recall)
-2. Detection Metrics:
-   - Mean Average Precision (mAP): Average precision across all classes.
-   - IoU: Average Intersection over Union for detected cells.
+   - Per-class P/R/F1/support, macro/weighted averages, and confusion matrix.
+2. Detection Metrics (optional --detection, IoU threshold default 0.5):
+   - Per-class AP, mAP across WBC/RBC/Platelet, mean IoU for true positives,
+     and per-class precision/recall/F1/TP/FP/FN.
+3. Output: data/processed/metrics.json for test, metrics_{split}.json for other splits,
+   or --output path. See docs/RESULTS.md for current test results.
 
 # Notes:
-- We Have 3 Classes: Red Blood Cells (RBC), White Blood Cells (WBC), Platelets (PLT).
-- We will make model train on 4 classes: RBC, WBC, PLT, and Background (BG).
-- If we change the size of the image, we will need to scale the bounding boxes accordingly.
-- The bounding boxes for detected cells are represented as (x, y, width, height) coordinates.
-- we will apply the extraction of features on the candidate cells image per image and we will save them.
-- When we extract the candidate cells we will apply to operation:
-    - In Training using the Ground Truth (GT):
-        - Extract the features
-        - Using the Ground Truth (GT) labels to calculate the IoU for each detected cell.
-    - And in Inference (Prediction) we will add the bounding boxes to the image
-
-               =======================
-               | Load Training Image |
-               =======================
-                        |
-        ---------------------------------------
-        |                                     |
-        |                               =================
-        |                               | PreProcessing |
-        |                               =================
-        |                                     |
-============================           =======================
-| Load Ground Truth Labels |           | Candidate Detection |
-============================           =======================
-        |                                     |
-        |                              ======================
-        |                              | Feature Extraction |
-        |                              ======================
-        |                                     |
-        ---------------------------------------
-                          |
-          ==================================
-          | IoU Matching with Ground Truth |
-          ==================================
-                          |
-             =============================
-             | Assign Label to Candidate |
-             =============================
-                          |
-              ==========================
-              | Save Features + Labels |
-              ==========================
+- We have 3 annotated cell classes: White Blood Cells (WBC=0), Red Blood Cells (RBC=1),
+  Platelets (PLT=2). The model is trained on 4 classes: WBC, RBC, Platelet, and Background (3).
+- If image size changes, bounding boxes are transformed with the same resize/padding transform.
+- Candidate-detection tuples are (x, y, width, height, area) in the 256x256 processed-image space;
+  detection boxes are [x1, y1, x2, y2] in original-image pixels.
+- Features are extracted for each candidate and saved with image/candidate metadata.
+- Training flow:
+  Load image -> Preprocess -> Detect candidates -> Extract features
+  Load GT labels -> IoU matching -> Assign class / Background (ignore mid-band) -> Save row.
+- Inference flow:
+  Load image -> Preprocess -> Detect candidates -> Extract features -> Classify -> Post-process -> Draw/count.

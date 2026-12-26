@@ -76,7 +76,7 @@ def show(result, pages) -> None:
         st.image(result.original, width="stretch")
     with processed:
         left, right = st.columns(2)
-        left.image(result.processed, caption="Model input: resized to 256×256 with contrast enhancement", width="stretch")
+        left.image(result.processed, caption="Model input: padded 256×256 resize, gamma correction, color normalization and Gaussian blur", width="stretch")
         right.image(result.mask, caption="Foreground mask used to find candidates", width="stretch")
     with candidates:
         st.image(draw_candidates(result.original, result.candidate_boxes), width="stretch")

@@ -13,7 +13,6 @@ REQUIRED = (
     "src/candidate_detection.py",
     "src/features_extraction.py",
     "src/detector.py",
-    "scripts/build_features.py",
 )
 
 

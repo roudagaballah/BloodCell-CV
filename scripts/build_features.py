@@ -129,11 +129,7 @@ class BuildFeatures:
 def build_split(split: str) -> Path:
     builder = BuildFeatures(split)
     for image_path in data.list_images(split, builder.data_root):
-        if (
-            image_path.is_file()
-            and image_path.suffix.lower() in cfg.DATASET_BUILD.supported_extensions
-        ):
-            builder.process_image(image_path)
+        builder.process_image(image_path)
     return builder.save_csv()
 
 

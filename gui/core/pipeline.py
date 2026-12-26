@@ -1,4 +1,4 @@
-"""Image -> preprocessing -> candidates -> features -> classifier -> NMS."""
+"""Image -> shared detector -> Analysis for the UI."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from datetime import datetime
 
 import numpy as np
 
-from . import features
 from .bootstrap import project_root
 from .imaging import decode_image, to_rgb
 from .model import load_model
@@ -65,40 +64,17 @@ def to_original(box, transform, width: int, height: int) -> list[float]:
 
 
 def analyze(data: bytes, filename: str = "image") -> Analysis:
-    """Analyze one uploaded image with the trained classifier."""
+    """Analyze one uploaded image with the shared project detector."""
     start = time.perf_counter()
     project_root()
     model, meta = load_model()
     image = decode_image(data)
 
-    from config.params import BACKGROUND_ID, MODEL_CLASS_ID_TO_NAME
-    from src.detector import postprocess_detections
-    from src.features_extraction import feature_columns
+    from src.detector import BloodCellDetector
 
-    rows, processed, transform, detection = features.extract_rows(image)
+    details = BloodCellDetector(model=model).detect_with_details(image)
     height, width = image.shape[:2]
-    boxes = [
-        (r.candidate_x, r.candidate_y, r.candidate_x + r.candidate_width, r.candidate_y + r.candidate_height)
-        for r in rows.itertuples()
-    ]
-
-    raw = []
-    background = 0
-    if boxes:
-        probabilities = model.predict_proba(rows[feature_columns()].astype(float))
-        for box, probs in zip(boxes, probabilities):
-            class_id = int(model.classes_[int(np.argmax(probs))])
-            if class_id == BACKGROUND_ID:
-                background += 1
-            raw.append({"class_id": class_id, "confidence": float(np.max(probs)), "box": box})
-
-    kept = postprocess_detections(raw)  # drops Background, class-aware NMS
-    detections = []
-    for det in kept:
-        original_box = to_original(det["box"], transform, width, height)
-        if original_box[2] - original_box[0] < 1 or original_box[3] - original_box[1] < 1:
-            continue  # lies entirely in the padding
-        detections.append({**det, "class_name": MODEL_CLASS_ID_TO_NAME[det["class_id"]], "box": original_box})
+    detections = [dict(detection) for detection in details.detections]
     detections.sort(key=lambda d: (round(d["box"][1] / max(height, 1) * 8), d["box"][0]))
     for index, det in enumerate(detections, 1):
         det["id"] = index
@@ -107,12 +83,12 @@ def analyze(data: bytes, filename: str = "image") -> Analysis:
         filename=filename,
         created=datetime.now(),
         original=to_rgb(image),
-        processed=to_rgb(processed),
-        mask=detection["inverted_binary"],
-        candidate_boxes=[to_original(b, transform, width, height) for b in boxes],
+        processed=to_rgb(details.processed),
+        mask=details.mask,
+        candidate_boxes=details.candidate_boxes,
         detections=detections,
-        background_count=background,
-        duplicate_count=len(raw) - background - len(detections),
+        background_count=details.background_count,
+        duplicate_count=details.duplicate_count,
         seconds=time.perf_counter() - start,
         model_name=meta["model_name"],
     )

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from numbers import Real
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ import config.params as cfg
 import config.paths as paths
 from config.params import (
     BACKGROUND_CLASS_NAME,
+    BACKGROUND_ID,
     CLASS_NAMES,
     MODEL_CLASS_ID_TO_NAME,
     MODEL_CLASS_IDS,
@@ -122,20 +124,39 @@ def postprocess_detections(
     return [detection for _, detection, _, _, _ in kept]
 
 
+@dataclass
+class DetectionDetails:
+    """All intermediate outputs from one inference pass."""
+
+    processed: np.ndarray
+    mask: np.ndarray
+    candidate_boxes: list[list[float]]
+    detections: list[dict[str, Any]]
+    background_count: int = 0
+    duplicate_count: int = 0
+
+
 class BloodCellDetector:
     def __init__(
         self,
         model_path: Path | str | None = None,
         confidence_threshold: float = 0.0,
         iou_threshold: float = cfg.CANDIDATE_DETECTION.nms_iou_threshold,
+        *,
+        model: Any | None = None,
     ) -> None:
-        self.model = load_artifacts(model_path)
+        if model is not None and model_path is not None:
+            raise ValueError("Pass either model or model_path, not both.")
+        self.model = model if model is not None else load_artifacts(model_path)
         self.confidence_threshold = _validate_threshold(
             "confidence_threshold", confidence_threshold
         )
         self.iou_threshold = _validate_threshold("iou_threshold", iou_threshold)
 
     def detect(self, image: np.ndarray) -> list[dict[str, Any]]:
+        return self.detect_with_details(image).detections
+
+    def detect_with_details(self, image: np.ndarray) -> DetectionDetails:
         processed, transform = preprocess_image(image)
         detection = detect_candidates(processed)
 
@@ -159,22 +180,24 @@ class BloodCellDetector:
             })
             boxes.append([float(x), float(y), float(x + width), float(y + height)])
 
-        if not rows:
-            return []
+        raw: list[dict[str, Any]] = []
+        if rows:
+            features_frame = pd.DataFrame(rows, columns=feature_columns())
+            probabilities = self.model.predict_proba(features_frame)
+            class_ids = np.asarray(self.model.classes_)[np.argmax(probabilities, axis=1)]
+            confidences = np.max(probabilities, axis=1)
+            raw = [
+                {
+                    "class_id": int(class_id),
+                    "confidence": float(confidence),
+                    "box": box,
+                }
+                for class_id, confidence, box in zip(class_ids, confidences, boxes)
+            ]
 
-        features_frame = pd.DataFrame(rows, columns=feature_columns())
-        probabilities = self.model.predict_proba(features_frame)
-        class_ids = np.asarray(self.model.classes_)[np.argmax(probabilities, axis=1)]
-        confidences = np.max(probabilities, axis=1)
-
-        raw = [
-            {
-                "class_id": int(class_id),
-                "confidence": float(confidence),
-                "box": box,
-            }
-            for class_id, confidence, box in zip(class_ids, confidences, boxes)
-        ]
+        background_count = sum(
+            int(item["class_id"]) == BACKGROUND_ID for item in raw
+        )
         kept = postprocess_detections(
             raw,
             confidence_threshold=self.confidence_threshold,
@@ -182,6 +205,10 @@ class BloodCellDetector:
         )
 
         height, width = image.shape[:2]
+        candidate_boxes = inverse_transform_boxes(
+            boxes, transform, width, height
+        ).reshape(-1, 4).tolist()
+
         detections = []
         for detection_item in kept:
             box = inverse_transform_boxes(
@@ -194,4 +221,11 @@ class BloodCellDetector:
                 "class_name": MODEL_CLASS_ID_TO_NAME[detection_item["class_id"]],
                 "box": box.tolist(),
             })
-        return detections
+        return DetectionDetails(
+            processed=processed,
+            mask=detection["inverted_binary"],
+            candidate_boxes=candidate_boxes,
+            detections=detections,
+            background_count=int(background_count),
+            duplicate_count=len(raw) - int(background_count) - len(detections),
+        )

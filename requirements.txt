@@ -3,7 +3,7 @@ scikit-learn>=1.5
 scikit-image>=0.24
 scipy>=1.14
 joblib>=1.4
-xgboost>=2.1
+xgboost>=3.0
 
 # Image processing and data
 opencv-python>=4.10
@@ -15,8 +15,10 @@ openpyxl>=3.1
 # Visualization
 matplotlib>=3.8
 
-# Application
-streamlit>=1.40
+# Application / GUI
+streamlit>=1.60,<2
+altair>=5.5
+reportlab>=4.2
 
 # Testing
 pytest>=8.0
