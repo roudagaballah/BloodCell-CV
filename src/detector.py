@@ -7,12 +7,12 @@ from typing import Any
 
 import numpy as np
 
+import config.params as cfg
 from config.params import (
     BACKGROUND_CLASS_NAME,
     CLASS_NAMES,
     MODEL_CLASS_ID_TO_NAME,
     MODEL_CLASS_IDS,
-    NMS_IOU_THRESHOLD,
 )
 
 
@@ -42,7 +42,7 @@ def postprocess_detections(
     detections: Iterable[Mapping[str, Any]],
     *,
     confidence_threshold: float = 0.0,
-    iou_threshold: float = NMS_IOU_THRESHOLD,
+    iou_threshold: float = cfg.CANDIDATE_DETECTION.nms_iou_threshold,
 ) -> list[dict[str, Any]]:
     confidence_threshold = _validate_threshold(
         "confidence_threshold", confidence_threshold

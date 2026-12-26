@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
+import config.params as cfg
 from config.params import (
     BACKGROUND_CLASS_NAME,
     BACKGROUND_ID,
@@ -15,10 +16,10 @@ from config.params import (
     MODEL_CLASS_IDS,
 )
 
-MATCH_IOU = 0.5
-IGNORE_IOU = 0.3
+MATCH_IOU = cfg.DATASET_BUILD.match_iou
+IGNORE_IOU = cfg.DATASET_BUILD.ignore_iou
 
-DETECTION_IOU = 0.5
+DETECTION_IOU = cfg.CANDIDATE_DETECTION.detection_iou
 
 
 def _as_box(box: Any, name: str = "box") -> np.ndarray:

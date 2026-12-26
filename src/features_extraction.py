@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import math
 
-from config.params import LBP_POINTS
+import config.params as cfg
 
 from skimage.feature import (
     graycomatrix,
@@ -77,7 +77,7 @@ def extract_largest_contour(mask, min_area=0.0):
     return max(valid_contours, key=cv2.contourArea)
 
 
-def extract_glcm_features(cell_image):
+def extract_glcm_features(cell_image, config=cfg.FEATURE_EXTRACTION):
     if len(cell_image.shape) == 3:
         gray = cv2.cvtColor(cell_image, cv2.COLOR_BGR2GRAY)
     else:
@@ -87,9 +87,9 @@ def extract_glcm_features(cell_image):
     
     glcm = graycomatrix(
         gray,
-        distances=[1],
-        angles=[0, np.pi/4, np.pi/2, 3*np.pi/4],
-        levels=256,
+        distances=list(config.glcm_distances),
+        angles=config.glcm_angles,
+        levels=config.glcm_levels,
         symmetric=True,
         normed=True
     )
@@ -109,7 +109,17 @@ def extract_glcm_features(cell_image):
     }
 
 
-def extract_lbp_features(cell_image, radius=1, n_points=8):
+def extract_lbp_features(
+    cell_image,
+    radius=None,
+    n_points=None,
+    config=cfg.FEATURE_EXTRACTION,
+):
+    if radius is None:
+        radius = config.lbp_radius
+    if n_points is None:
+        n_points = config.lbp_points
+
     if len(cell_image.shape) == 3:
         gray = cv2.cvtColor(cell_image, cv2.COLOR_BGR2GRAY)
     else:
@@ -164,11 +174,11 @@ def extract_color_features(cell_image):
     }
 
 
-def feature_columns():
+def feature_columns(config=cfg.FEATURE_EXTRACTION):
     return [
         "Area", "Perimeter", "Circularity", "Aspect_Ratio", "Solidity", "Extent",
         "GLCM_Contrast", "GLCM_Dissimilarity", "GLCM_Homogeneity",
         "GLCM_Energy", "GLCM_Correlation",
-        *(f"LBP_{index}" for index in range(LBP_POINTS + 2)),
+        *(f"LBP_{index}" for index in range(config.lbp_points + 2)),
         "Red_Mean", "Red_Std", "Green_Mean", "Green_Std", "Blue_Mean", "Blue_Std",
     ]

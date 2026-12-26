@@ -1,18 +1,17 @@
 import cv2
 import numpy as np
 
-from config.params import (
-    MORPH_KERNEL_SIZE_CLOSE,
-    MORPH_KERNEL_SIZE_OPEN,
-    MORPH_KERNEL_SHAPE,
-    MIN_AREA,
-    ADAPTIVE_BLOCK_SIZE,
-    ADAPTIVE_C,
-    MORPH_ITERATIONS,
-)
+import config.params as cfg
 
 
-def components_with_stats(binary_mask:np.ndarray, min_area:int=MIN_AREA) -> tuple:
+def components_with_stats(
+    binary_mask: np.ndarray,
+    min_area: int | None = None,
+    config=cfg.CANDIDATE_DETECTION,
+) -> tuple:
+    if min_area is None:
+        min_area = config.min_area
+
     count, labels, stats, centroids = cv2.connectedComponentsWithStats(
         binary_mask,
         connectivity=8
@@ -46,7 +45,10 @@ def fill_holes(mask: np.ndarray) -> np.ndarray:
     return filled_padded[1:-1, 1:-1]
 
 
-def detect_candidates(processed_img: np.ndarray) -> dict:
+def detect_candidates(
+    processed_img: np.ndarray,
+    config=cfg.CANDIDATE_DETECTION,
+) -> dict:
     if not isinstance(processed_img, np.ndarray):
         raise TypeError("processed_img must be a NumPy array.")
     
@@ -66,26 +68,26 @@ def detect_candidates(processed_img: np.ndarray) -> dict:
         255,
         cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
         cv2.THRESH_BINARY,
-        ADAPTIVE_BLOCK_SIZE,
-        ADAPTIVE_C
+        config.adaptive_block_size,
+        config.adaptive_c
     )
     
-    if MORPH_KERNEL_SHAPE == "ellipse":
+    if config.morph_kernel_shape == "ellipse":
         close_kernel = cv2.getStructuringElement(
             cv2.MORPH_ELLIPSE,
-            MORPH_KERNEL_SIZE_CLOSE
+            config.morph_kernel_close
         )
         open_kernel = cv2.getStructuringElement(
             cv2.MORPH_ELLIPSE,
-            MORPH_KERNEL_SIZE_OPEN
+            config.morph_kernel_open
         )
     else:
         close_kernel = np.ones(
-            MORPH_KERNEL_SIZE_CLOSE,
+            config.morph_kernel_close,
             dtype=np.uint8
         )
         open_kernel = np.ones(
-            MORPH_KERNEL_SIZE_OPEN,
+            config.morph_kernel_open,
             dtype=np.uint8
         )
         
@@ -95,20 +97,20 @@ def detect_candidates(processed_img: np.ndarray) -> dict:
         inverted_binary,
         cv2.MORPH_CLOSE,
         close_kernel,
-        iterations=MORPH_ITERATIONS
+        iterations=config.morph_iterations
     )
     
     inverted_binary = cv2.morphologyEx(
         inverted_binary,
         cv2.MORPH_OPEN,
         open_kernel,
-        iterations=MORPH_ITERATIONS
+        iterations=config.morph_iterations
     )
     
     binary = cv2.bitwise_not(inverted_binary)
     
     inverted_binary = fill_holes(inverted_binary)
-    candidates, _, _, _ = components_with_stats(inverted_binary)
+    candidates, _, _, _ = components_with_stats(inverted_binary, config=config)
     
     return {
         "binary": binary,

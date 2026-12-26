@@ -6,7 +6,8 @@ from typing import Any
 import cv2
 import numpy as np
 
-from config.params import CLASS_COLORS, MODEL_CLASS_ID_TO_NAME, NMS_IOU_THRESHOLD
+import config.params as cfg
+from config.params import CLASS_COLORS, MODEL_CLASS_ID_TO_NAME
 from src.detector import postprocess_detections
 
 
@@ -23,7 +24,7 @@ def draw_detections(
     detections: Iterable[Mapping[str, Any]],
     *,
     confidence_threshold: float = 0.0,
-    iou_threshold: float = NMS_IOU_THRESHOLD,
+    iou_threshold: float = cfg.CANDIDATE_DETECTION.nms_iou_threshold,
 ) -> np.ndarray:
     if not isinstance(image, np.ndarray) or image.dtype != np.uint8:
         raise ValueError("image must be a uint8 NumPy array.")

@@ -65,3 +65,27 @@ def test_builder_requires_a_label_file(
 
     with pytest.raises(FileNotFoundError, match="Label file not found"):
         BuildFeatures("train").process_image(image_path)
+
+
+def test_builder_accepts_injected_paths_and_config(
+    tmp_path: Path,
+) -> None:
+    image_path = _write_test_dataset(tmp_path)
+    data_root = tmp_path
+    processed_dir = tmp_path / "custom_processed"
+    config = build_features.cfg.DatasetBuildParams(
+        match_iou=0.6,
+        ignore_iou=0.2,
+    )
+
+    builder = BuildFeatures(
+        "train",
+        data_root=data_root,
+        processed_dir=processed_dir,
+        config=config,
+    )
+
+    assert builder.data_root == data_root
+    assert builder.output_path == processed_dir / "train_features.csv"
+    assert builder.config.match_iou == 0.6
+    builder.process_image(image_path)

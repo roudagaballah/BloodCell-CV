@@ -1,11 +1,7 @@
 import cv2
 import numpy as np
 
-from config.params import (
-    TARGET_SIZE,
-    PAD_MODE,
-    BLUR_KERNEL,
-)
+import config.params as cfg
 
 
 def check_image(img : np.ndarray):
@@ -20,7 +16,17 @@ def as_boxes(boxes):
     return np.asarray(boxes, dtype=float).reshape(-1, 4)
 
 
-def resize_with_padding(img, target=TARGET_SIZE, pad=PAD_MODE):
+def resize_with_padding(
+    img,
+    target=None,
+    pad=None,
+    config=cfg.PREPROCESS,
+):
+    if target is None:
+        target = config.target_size
+    if pad is None:
+        pad = config.pad_mode
+
     check_image(img)
     
     if pad not in ("background", "black"):
@@ -54,7 +60,10 @@ def resize_with_padding(img, target=TARGET_SIZE, pad=PAD_MODE):
     return canvas, transform
 
 
-def transform_boxes(boxes, transform, target=TARGET_SIZE):
+def transform_boxes(boxes, transform, target=None, config=cfg.PREPROCESS):
+    if target is None:
+        target = config.target_size
+
     sx, sy, x_off, y_off = transform
     
     boxes = as_boxes(boxes).copy()
@@ -65,7 +74,9 @@ def transform_boxes(boxes, transform, target=TARGET_SIZE):
     return np.clip(boxes, 0, target)
 
 
-def apply_gaussian_blur(img, kernel=BLUR_KERNEL):
+def apply_gaussian_blur(img, kernel=None, config=cfg.PREPROCESS):
+    if kernel is None:
+        kernel = config.blur_kernel
     check_image(img)
     return cv2.GaussianBlur(img, kernel, 0)
 
@@ -120,11 +131,11 @@ gamma_correction = apply_gamma_correction
 color_normalization = normalize_color
 
 
-def preprocess_image(img):
+def preprocess_image(img, config=cfg.PREPROCESS):
     resized, transform = resize_with_padding(img)
     
-    gamma = gamma_correction(resized, gamma=1.2)
+    gamma = gamma_correction(resized, gamma=config.gamma)
     normalized = normalize_color(gamma)
-    processed = apply_gaussian_blur(normalized)
+    processed = apply_gaussian_blur(normalized, config=config)
     
     return processed, transform

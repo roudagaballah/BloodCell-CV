@@ -1,4 +1,4 @@
-RANDOM_SEED = 42
+from dataclasses import dataclass
 
 
 CLASS_NAMES = {
@@ -8,28 +8,8 @@ CLASS_NAMES = {
 }
 
 
-CLASS_IDS = {
-    name: class_id
-    for class_id, name in CLASS_NAMES.items()
-}
-
-
-CLASS_ID_TO_NAME = dict(CLASS_NAMES)
-
-CLASS_ABBREVIATIONS = {
-    "WBC": "WBC",
-    "RBC": "RBC",
-    "Platelet": "PLT"
-}
-
-
 BACKGROUND_ID = 3
 BACKGROUND_CLASS_NAME = "Background"
-
-ALL_CLASS_NAMES = {
-    **CLASS_NAMES,
-    BACKGROUND_ID: BACKGROUND_CLASS_NAME
-}
 
 
 MODEL_CLASS_NAMES = tuple(CLASS_NAMES.values()) + (
@@ -54,12 +34,6 @@ CLASS_COLORS = {
 }
 
 
-TARGET_SIZE = 256
-PAD_MODE = "background"
-
-
-BLUR_KERNEL = (3, 3)
-
 EXP_TARGET_SIZES = (256, 384, 512)
 
 EXP_BLUR_KERNELS = (
@@ -80,40 +54,50 @@ EXP_PLATELET_IMAGES_PER_SIZE = 2
 BG_PATCH_SIZE = 24
 
 
-THRESHOLD_VALUE = 120
-
-MORPH_KERNEL_SIZE_CLOSE = (5, 5)
-MORPH_KERNEL_SIZE_OPEN = (3, 3)
-MORPH_KERNEL_SHAPE = "ellipse"
-
-NMS_IOU_THRESHOLD = 0.3
-
-
-ADAPTIVE_BLOCK_SIZE = 61
-ADAPTIVE_C = 6
-
-MORPH_ITERATIONS = 1
-
-MIN_AREA = 80
-
-LBP_POINTS = 8
-LBP_RADIUS = 1.0
-
-GLCM_LEVELS = 256
-GLCM_DISTANCES = (1,)
-
-GLCM_ANGLES = (
-    0.0,
-    0.785398,
-    1.570796,
-    2.356194
-)
+@dataclass(frozen=True)
+class PreprocessParams:
+    target_size: int = 256
+    pad_mode: str = "background"
+    blur_kernel: tuple[int, int] = (3, 3)
+    gamma: float = 1.2
 
 
-SUPPORTED_IMAGE_EXTENSIONS = {
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".bmp",
-    ".webp"
-}
+@dataclass(frozen=True)
+class CandidateDetectionParams:
+    adaptive_block_size: int = 61
+    adaptive_c: int = 6
+    morph_iterations: int = 1
+    min_area: int = 80
+    nms_iou_threshold: float = 0.3
+    detection_iou: float = 0.5
+    morph_kernel_close: tuple[int, int] = (5, 5)
+    morph_kernel_open: tuple[int, int] = (3, 3)
+    morph_kernel_shape: str = "ellipse"
+
+
+@dataclass(frozen=True)
+class FeatureExtractionParams:
+    lbp_points: int = 8
+    lbp_radius: float = 1.0
+    glcm_levels: int = 256
+    glcm_distances: tuple[int, ...] = (1,)
+    glcm_angles: tuple[float, ...] = (0.0, 0.785398, 1.570796, 2.356194)
+
+
+@dataclass(frozen=True)
+class DatasetBuildParams:
+    match_iou: float = 0.5
+    ignore_iou: float = 0.3
+    supported_extensions: frozenset[str] = frozenset({
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".bmp",
+        ".webp",
+    })
+
+
+PREPROCESS = PreprocessParams()
+CANDIDATE_DETECTION = CandidateDetectionParams()
+FEATURE_EXTRACTION = FeatureExtractionParams()
+DATASET_BUILD = DatasetBuildParams()

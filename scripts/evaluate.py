@@ -15,7 +15,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from config.params import CLASS_NAMES, SUPPORTED_IMAGE_EXTENSIONS
+import config.params as cfg
+from config.params import CLASS_NAMES
 from config.paths import (
     FEATURE_CSV_BY_SPLIT,
     METRICS_JSON,
@@ -97,7 +98,11 @@ def evaluate_detection(
     num_images = 0
     
     for image_path in list_images(split, data_root):
-        if not image_path.is_file() or image_path.suffix.lower() not in SUPPORTED_IMAGE_EXTENSIONS:
+        if (
+            not image_path.is_file()
+            or image_path.suffix.lower()
+            not in cfg.DATASET_BUILD.supported_extensions
+        ):
             continue
         label_path = label_path_for(image_path, data_root)
         if not label_path.exists():

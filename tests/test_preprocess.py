@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 import pytest
 
-from config.params import TARGET_SIZE
+import config.params as cfg
 from src import data, preprocess as pp
 
 
@@ -43,7 +43,11 @@ def test_resize_output(shape):
 
     out, _ = pp.resize_with_padding(img)
 
-    assert out.shape == (TARGET_SIZE, TARGET_SIZE, 3)
+    assert out.shape == (
+        cfg.PREPROCESS.target_size,
+        cfg.PREPROCESS.target_size,
+        3,
+    )
     assert out.dtype == np.uint8
 
 
@@ -90,7 +94,7 @@ def test_boxes_stay_inside_canvas():
     out = pp.transform_boxes(boxes, tf)
 
     assert out.min() >= 0
-    assert out.max() <= TARGET_SIZE
+    assert out.max() <= cfg.PREPROCESS.target_size
 
 
 def test_invalid_images():
@@ -280,7 +284,11 @@ def test_preprocess_image():
 
     out, tf = pp.preprocess_image(img)
 
-    assert out.shape == (TARGET_SIZE, TARGET_SIZE, 3)
+    assert out.shape == (
+        cfg.PREPROCESS.target_size,
+        cfg.PREPROCESS.target_size,
+        3,
+    )
     assert len(tf) == 4
 
     _, _, stages = pp.preprocess_image(img, return_stages=True)
