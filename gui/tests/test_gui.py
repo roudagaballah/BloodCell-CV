@@ -72,7 +72,7 @@ def test_report_escapes_markup_and_paginates():
     fake = {"class_name": "RBC", "class_id": 1, "confidence": 0.9, "box": [10, 10, 40, 40]}
     result.detections = [{**fake, "id": i} for i in range(1, 80)]
     pdf = build_report(result, load_model()[1], "<unclosed & note\n" * 20)
-    assert pdf.count(b"/Type /Page\n") == 9  # 6 fixed pages + 3 table pages
+    assert pdf.count(b"/Type /Page\n") == 8  # 5 fixed pages + 3 table pages
 
 
 def test_features_match_the_training_tables():
@@ -96,7 +96,7 @@ def test_features_match_the_training_tables():
 def test_every_page_renders():
     app = AppTest.from_file(str(GUI / "main.py"), default_timeout=60).run()
     assert not app.exception
-    for view in ("analysis", "results", "reports", "about"):
+    for view in ("how", "analysis", "results", "reports", "about"):
         script = f"""
 import sys; sys.path.insert(0, {str(GUI)!r})
 import streamlit as st

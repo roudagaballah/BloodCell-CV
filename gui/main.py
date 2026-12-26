@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from core.bootstrap import ProjectNotFoundError, project_root  # noqa: E402
 from ui.theme import apply_theme, footer, navigation  # noqa: E402
-from views import about, analysis, home, reports, results  # noqa: E402
+from views import about, analysis, home, how, reports, results  # noqa: E402
 
 st.set_page_config(page_title="BloodCell-CV", page_icon=":material/bloodtype:", layout="wide")
 apply_theme()
@@ -26,6 +26,7 @@ except ProjectNotFoundError as error:
 pages: dict = {}
 for key, title, module in (
     ("home", "Home", home),
+    ("how", "How it works", how),
     ("analysis", "Image Analysis", analysis),
     ("results", "Results", results),
     ("reports", "Reports", reports),

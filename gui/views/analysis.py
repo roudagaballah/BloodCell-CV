@@ -31,9 +31,10 @@ def render(pages) -> None:
             st.error(str(error))
             return
         if st.session_state.get("digest") != digest:
-            left, _ = st.columns([1, 1])
-            left.image(preview, caption=f"Ready to analyze: {preview.shape[1]}×{preview.shape[0]} px", width="stretch")
-            if not st.button("Analyze image", type="primary"):
+            left, right = st.columns([1.3, 1], vertical_alignment="center")
+            left.image(preview, width="stretch")
+            right.markdown(f"**Ready to analyze**\n\n{preview.shape[1]}×{preview.shape[0]} px")
+            if not right.button("Analyze image", type="primary"):
                 return
             try:
                 with st.spinner("Finding and classifying cells…"):

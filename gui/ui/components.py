@@ -29,6 +29,14 @@ def card(title: str, body: str, number: int | None = None) -> None:
     st.html(f'<div class="card">{badge}<h4>{escape(title)}</h4><p>{escape(body)}</p></div>')
 
 
+def cards(items, numbered: bool = False, kind: str = "grid") -> None:
+    """Equal-height cards (grid) or a vertical step timeline (flow)."""
+    body = "".join(
+        f'<div class="card">{f"<div class=num>{i}</div>" if numbered else ""}<div><h4>{escape(t)}</h4><p>{escape(b)}</p></div></div>'
+        for i, (t, b) in enumerate(items, 1))
+    st.html(f'<div class="{kind}">{body}</div>')
+
+
 def stat(label: str, value: str, color: str, sub: str = "") -> None:
     st.html(
         f'<div class="stat" style="--accent:{color}"><div class="label">{escape(label)}</div>'

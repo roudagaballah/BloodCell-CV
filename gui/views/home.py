@@ -1,7 +1,13 @@
 import streamlit as st
 
 from core.bootstrap import GUI_DIR
-from ui.components import DISCLAIMER, card, notice
+from ui.components import DISCLAIMER, cards, notice
+
+
+def vessel_html() -> str:
+    html = (GUI_DIR / "assets" / "bloodstream.html").read_text(encoding="utf-8")
+    # medium-sized frame (the original height was 500px)
+    return html.replace("</head>", "<style>#wrap{height:420px}</style></head>")
 
 
 def render(pages) -> None:
@@ -15,27 +21,13 @@ def render(pages) -> None:
         if st.button("Start image analysis", type="primary", width="stretch"):
             st.switch_page(pages["analysis"])
 
-    st.iframe((GUI_DIR / "assets" / "bloodstream.html").read_text(encoding="utf-8"), height=500)
+    st.components.v1.html(vessel_html(), height=420)
 
-    st.subheader("How the system works")
-    steps = [
-        ("Prepare", "The image is resized onto a square canvas and its local contrast is evened out."),
-        ("Detect", "Thresholding, morphology and watershed propose regions that may be cells."),
-        ("Describe", "Each region is measured for shape, texture and color."),
-        ("Classify", "A trained XGBoost model labels each region, or rejects it as background."),
-    ]
-    for number, (column, (title, body)) in enumerate(zip(st.columns(4), steps), 1):
-        with column:
-            card(title, body, number)
-
-    st.subheader("What you can do")
-    abilities = [
+    cards([
         ("See every stage", "Compare the original, the preprocessed input, the candidates and the final labels."),
         ("Count and compare", "Get per-class counts, percentages and model scores for the detected cells."),
-        ("Take a report", "Download a designed PDF with the images, charts, cell table and limitations."),
-    ]
-    for column, (title, body) in zip(st.columns(3), abilities):
-        with column:
-            card(title, body)
-    st.write("")
+        ("Take a report", "Download a PDF with the images, charts, cell table and limitations."),
+    ])
+    if st.button("See how it works"):
+        st.switch_page(pages["how"])
     notice(DISCLAIMER)

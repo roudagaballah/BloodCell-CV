@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import threading
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -57,11 +58,17 @@ def extract_rows(image_bgr: np.ndarray):
             return captured["detection"]
 
         script = root / "scripts" / "build_features.py"
-        module.read_image = lambda _path: image_bgr
-        module.label_path_for = lambda *_args: script  # any existing file
-        module.load_yolo_labels = lambda _path: np.zeros((0, 5))
-        module.preprocess_image = capture_preprocess
-        module.detect_candidates = capture_detect
+        # The builder calls these through its data / pp / cd aliases, so swap the aliases
+        # on our private module instance; the real src modules stay untouched.
+        module.data = SimpleNamespace(
+            label_path_for=lambda *_args: script,  # any existing file
+            load_yolo_labels=lambda _path: np.zeros((0, 5)),
+            read_image=lambda _path: image_bgr,
+            yolo_to_xyxy=lambda *_args: (np.zeros(0), np.zeros((0, 4))),
+        )
+        module.pp = SimpleNamespace(preprocess_image=capture_preprocess,
+                                    transform_boxes=lambda boxes, *_a, **_k: boxes)
+        module.cd = SimpleNamespace(detect_candidates=capture_detect)
 
         builder = module.BuildFeatures("test")  # builds rows in memory only
         builder.process_image(script.with_name("uploaded_image"))

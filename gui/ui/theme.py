@@ -35,7 +35,7 @@ def apply_theme() -> None:
 
 def navigation(pages: dict, current) -> None:
     with st.container(key="nav"):
-        columns = st.columns([1.7, 1, 1.35, 1, 1, 1], vertical_alignment="center")
+        columns = st.columns([1.7, .8, 1.25, 1.35, .9, .9, .8], vertical_alignment="center")
         columns[0].html('<div class="brand">BloodCell<b>-CV</b></div>')
         for column, (name, page) in zip(columns[1:], pages.items()):
             active = page.title == current.title

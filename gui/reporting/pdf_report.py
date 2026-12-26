@@ -42,7 +42,7 @@ class _Report:
         self.c.setTitle("BloodCell-CV analysis report")
         self.c.setAuthor("BloodCell-CV")
         table_pages = max(1, -(-len(analysis.detections) // ROWS_PER_PAGE))
-        self.total = 6 + table_pages  # cover, summary, 2 images, charts, table(s), notes
+        self.total = 5 + table_pages  # cover, summary, images, charts, table(s), notes
         self.page = 0
 
     # ---------- primitives ----------
@@ -78,19 +78,16 @@ class _Report:
         if self.page:
             self.c.showPage()
         self.page += 1
-        self.rect(0, 0, W, H, BLUSH, 0)
+        self.rect(0, 0, W, H, "#FFFFFF", 0)
         if title is None:
             return
-        self.rect(0, H - 92, W, 92, BURGUNDY, 0)
-        self.rect(0, H - 97, W, 5, ROSE, 0)
-        for x, y, r, a in ((W - 56, H - 38, 24, .9), (W - 112, H - 68, 14, .7), (W - 150, H - 30, 9, .5)):
-            self.rbc(x, y, r, a)
-        self.text(M, H - 58, title, 24, BLUSH, "Serif")
-        self.fill(SLATE)
-        self.c.rect(0, 0, W, 34, stroke=0, fill=1)
-        self.text(M, 13, "BloodCell-CV", 11, BLUSH, "Serif")
-        self.text(W / 2, 13, "Research and education only. Not for clinical diagnosis.", 8, BLUSH, align="center")
-        self.text(W - M, 13, f"Page {self.page} of {self.total}", 8.5, BLUSH, "SansMed", "right")
+        self.text(M, H - 40, "BloodCell-CV", 11, BURGUNDY, "Serif")
+        self.text(W - M, H - 40, f"Report {self.a.created:%Y%m%d-%H%M%S}", 8.5, SLATE, align="right")
+        self.rect(M, H - 52, W - 2 * M, 1, BURGUNDY, 0)
+        self.text(M, H - 88, f"{self.page - 1}.  {title}", 20, BURGUNDY, "Serif")
+        self.rect(M, 40, W - 2 * M, .6, ROSE, 0)
+        self.text(M, 26, "Research and education only. Not for clinical diagnosis.", 8, SLATE)
+        self.text(W - M, 26, f"Page {self.page} of {self.total}", 8.5, SLATE, "SansMed", "right")
 
     # ---------- building blocks ----------
     def image(self, array, x, y, w, h) -> None:
@@ -146,69 +143,63 @@ class _Report:
         return f"{sum(scores) / len(scores):.3f}" if scores else "-"
 
     # ---------- pages ----------
+    def key_table(self, top, rows, widths) -> float:
+        """Ruled table; the first row is the header."""
+        y = top
+        for index, row in enumerate(rows):
+            y -= 25
+            if not index:
+                self.rect(M, y, W - 2 * M, 25, SLATE, 0)
+            x = M + 12
+            for value, width in zip(row, widths):
+                self.text(x, y + 8.5, value, 9.5, BLUSH if not index else SLATE, "SansBold" if not index else "Sans")
+                x += width
+            self.rect(M, y, W - 2 * M, .6, CORAL, 0)
+        return y
+
     def cover(self) -> None:
         self.new_page()
-        self.rect(0, H * .40, W, H * .60, BURGUNDY, 0)
-        band = self.c.beginPath()
-        band.moveTo(0, H * .40)
-        band.curveTo(W * .3, H * .48, W * .65, H * .31, W, H * .41)
-        band.lineTo(W, H * .355)
-        band.curveTo(W * .65, H * .26, W * .3, H * .43, 0, H * .35)
-        band.close()
-        self.fill(ROSE)
-        self.c.drawPath(band, stroke=0, fill=1)
-        rng = random.Random(4)
-        for _ in range(34):
-            self.rbc(rng.uniform(20, W - 20), H * .40 + rng.uniform(-22, 34), rng.uniform(7, 17), .92)
-        self.fill(BLUSH)
-        self.c.circle(W * .72, H * .405, 30, stroke=0, fill=1)
-        for x, y, r in ((-9, 6, 11), (8, 9, 9), (7, -9, 11)):
-            self.fill(SLATE, .85)
-            self.c.circle(W * .72 + x, H * .405 + y, r, stroke=0, fill=1)
-        self.text(M, H - 150, "BloodCell-CV", 54, BLUSH, "Serif")
-        self.text(M, H - 188, "Blood smear image analysis report", 19, CORAL, "SerifSemi")
-        self.rect(M, H - 212, 72, 5, TEAL, 2)
-        y = H * .27
+        self.rect(0, H - 250, W, 250, BURGUNDY, 0)
+        self.rect(0, H - 256, W, 6, TEAL, 0)
+        self.text(M, H - 80, "BloodCell-CV", 14, CORAL, "Serif")
+        self.text(M, H - 160, "Blood smear analysis", 38, BLUSH, "Serif")
+        self.text(M, H - 196, "Automated image analysis report", 15, BLUSH)
         name = self.a.filename if len(self.a.filename) <= 58 else self.a.filename[:55] + "..."
-        for label, value in (("Image", name), ("Analyzed", f"{self.a.created:%d %B %Y, %H:%M}"),
-                             ("Classifier", self.a.model_name),
-                             ("Cells detected", str(len(self.a.detections)))):
-            self.text(M, y, label, 9.5, TEAL, "SansBold")
-            self.text(M + 110, y, value, 11, SLATE)
-            y -= 24
-        self.rect(M, 46, W - 2 * M, 44, SURFACE, 10)
-        self.text(W / 2, 72, "For educational and research purposes only.", 10, BURGUNDY, "SansBold", "center")
-        self.text(W / 2, 57, "This report is not a diagnosis, a CBC or a differential blood count.", 9, SLATE, align="center")
-        self.text(W - M, 22, f"Page 1 of {self.total}", 8.5, SLATE, align="right")
+        y = self.key_table(H - 300, [
+            ("Item", "Details"), ("Report number", f"{self.a.created:%Y%m%d-%H%M%S}"), ("Image file", name),
+            ("Image size", f"{self.a.original.shape[1]} × {self.a.original.shape[0]} px"),
+            ("Analyzed", f"{self.a.created:%d %B %Y, %H:%M}"), ("Classifier", self.a.model_name),
+        ], (150, 350))
+        self.text(M, y - 70, "Reviewed by", 10, SLATE, "SansMed")
+        self.rect(M + 85, y - 72, 190, .7, SLATE, 0)
+        self.text(M + 300, y - 70, "Date", 10, SLATE, "SansMed")
+        self.rect(M + 335, y - 72, 120, .7, SLATE, 0)
+        self.paragraph(M, 80, W - 2 * M, "For educational and research purposes only. This report is not a "
+                       "diagnosis, a CBC or a differential blood count.", 9)
 
     def summary(self) -> None:
-        self.new_page("Analysis summary")
+        self.new_page("Summary of findings")
         a = self.a
-        width = (W - 2 * M - 24) / 3
-        rejected = a.candidate_count - len(a.detections)
-        for i, (label, value, color, sub) in enumerate((
-            ("Candidate regions", str(a.candidate_count), ROSE, "Proposed by detection"),
-            ("Classified as cells", str(len(a.detections)), BURGUNDY, "Used for all counts"),
-            ("Rejected", str(rejected), TEAL, f"{a.background_count} background, {a.duplicate_count} overlap"),
-        )):
-            self.stat(M + i * (width + 12), H - 210, width, label, value, color, sub)
-        for i, name in enumerate(CLASS_ORDER):
-            self.stat(M + i * (width + 12), H - 318, width, CLASS_LABELS[name], str(a.counts[name]),
-                      CLASS_PALETTE[name], f"{a.percentages[name]:.1f}% of detected cells")
-        self.rect(M, 190, W - 2 * M, 300, SURFACE, 14)
-        self.text(M + 18, 462, "Class distribution", 16, BURGUNDY, "Serif")
-        self.donut(W / 2, 335, 100)
-        self.legend(M + 45, 207)
-        self.paragraph(M, 165, W - 2 * M,
-                       "Percentages are shares of the cells detected in this image. They are not blood "
-                       "concentrations and cannot be compared with laboratory reference values.", 9.5)
+        y = self.paragraph(M, H - 112, W - 2 * M,
+                           f"Detection proposed {a.candidate_count} candidate regions. {len(a.detections)} were "
+                           f"classified as cells; {a.background_count} were rejected as background and "
+                           f"{a.duplicate_count} as overlaps.", 10.5)
+        y = self.key_table(y - 16, [("Cell class", "Count", "Share of detected", "Mean model score")] + [
+            (CLASS_LABELS[n], str(a.counts[n]), f"{a.percentages[n]:.1f}%", self.score_text(n)) for n in CLASS_ORDER
+        ] + [("Total", str(len(a.detections)), "100%" if a.detections else "0%", "")], (200, 70, 130, 100))
+        self.text(M, y - 40, "Class distribution", 14, BURGUNDY, "Serif")
+        self.donut(W / 2, y - 160, 90)
+        self.legend(M + 45, y - 280)
+        self.paragraph(M, 90, W - 2 * M, "Shares describe the cells detected in this image. They are not blood "
+                       "concentrations and cannot be compared with laboratory reference values.", 9)
 
-    def image_page(self, title, array, caption, show_legend=False) -> None:
-        self.new_page(title)
-        self.image(array, M, 150, W - 2 * M, H - 275)
-        if show_legend:
-            self.legend(M + 45, 118)
-        self.paragraph(M, 95, W - 2 * M, caption, 9.5)
+    def images(self) -> None:
+        self.new_page("Images")
+        for label, array, y in (("Original", self.a.original, 420),
+                                ("Annotated", draw_cells(self.a.original, self.a.detections), 95)):
+            self.text(M, y + 292, label, 12, BURGUNDY, "Serif")
+            self.image(array, M, y, W - 2 * M, 280)
+        self.legend(M + 45, 70)
 
     def charts(self) -> None:
         self.new_page("Counts and percentages")
@@ -315,10 +306,7 @@ class _Report:
     def build(self) -> bytes:
         self.cover()
         self.summary()
-        self.image_page("Original image", self.a.original, "The image exactly as uploaded.")
-        self.image_page("Annotated image", draw_cells(self.a.original, self.a.detections),
-                        "Each box is a classified cell. Its number matches the table of detailed results. "
-                        "Cells without a box were not detected or were rejected as background.", True)
+        self.images()
         self.charts()
         self.table()
         self.notes()

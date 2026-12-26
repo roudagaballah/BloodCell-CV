@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from core.model import load_model
-from ui.components import DISCLAIMER, card, notice
+from ui.components import DISCLAIMER, cards, notice
 
 
 def render(pages) -> None:
@@ -10,38 +10,27 @@ def render(pages) -> None:
     st.html('<p class="lead">An academic project that finds and classifies blood cells in peripheral-blood '
             "smear images with traditional, inspectable computer vision rather than a deep detector.</p>")
 
-    left, right = st.columns(2)
-    with left:
+    overview, results, tech = st.tabs(["Overview", "Performance", "Technology"])
+    with overview:
         st.subheader("Objectives")
-        st.markdown("- Locate candidate cells in a smear image\n- Classify them as WBC, RBC or platelet\n"
-                    "- Make each processing stage visible\n- Report counts and image-based class distribution")
-    with right:
-        st.subheader("Methodology")
-        st.markdown("The model was trained on the **TXL-PBC** dataset. Each candidate region in the training "
-                    "images was matched to the annotated boxes: an overlap (IoU) of at least 0.5 gives it that "
-                    "class, below 0.3 makes it background, and anything between is left out.")
-
-    st.subheader("Detection and classification pipeline")
-    steps = [
-        ("Preprocessing", "Aspect-preserving resize to 256×256 with background padding, then CLAHE on the lightness channel."),
-        ("Segmentation", "Gaussian adaptive thresholding and morphological opening isolate foreground."),
-        ("Separation", "Distance transform and watershed split touching regions; tiny ones are discarded."),
-        ("Features", "27 measurements per region: geometry, GLCM and LBP texture, and color statistics."),
-        ("Classification", "XGBoost predicts WBC, RBC, Platelet or Background."),
-        ("Cleanup", "Background is removed and overlapping boxes of the same class are merged by non-maximum suppression."),
-    ]
-    for row in range(2):
-        for offset, column in enumerate(st.columns(3)):
-            number = row * 3 + offset + 1
-            with column:
-                card(*steps[number - 1], number=number)
-        st.write("")
-
-    performance()
-
-    st.subheader("Technologies")
-    st.markdown("Python · OpenCV · scikit-image · scikit-learn · XGBoost · NumPy · pandas · Streamlit · Altair · ReportLab")
-    st.subheader("Research-use disclaimer")
+        cards([
+            ("Locate", "Find candidate cells in a smear image."),
+            ("Classify", "Label them as white cells, red cells or platelets."),
+            ("Explain", "Keep every processing stage visible."),
+            ("Report", "Give counts and the class distribution for the image."),
+        ])
+        st.subheader("Training data")
+        st.markdown("The model was trained on the **TXL-PBC** dataset. Each candidate region was matched to the "
+                    "annotated boxes: overlap (IoU) of 0.5 or more gives it that class, below 0.3 makes it "
+                    "background, and anything between is left out.")
+    with results:
+        performance()
+    with tech:
+        cards([
+            ("Image processing", "Python, OpenCV, scikit-image, NumPy"),
+            ("Machine learning", "XGBoost, scikit-learn, pandas"),
+            ("Interface and reports", "Streamlit, Altair, ReportLab"),
+        ])
     notice(DISCLAIMER + " The software does not diagnose disease and provides no medical reference ranges.", warn=True)
 
 
